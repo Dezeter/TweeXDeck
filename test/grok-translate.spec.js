@@ -202,6 +202,33 @@ test("translations are cached: a re-rendered tweet and a reload need no requests
     expect(await calls(reloaded)).toHaveLength(0);
 });
 
+test("TweetDeck putting a tweet's text in again in place, as it does when its counts change: one translation, not one more each time", async ({ page }) => {
+    await open(page);
+    await expect.poll(() => page.evaluate(() => document.querySelector("#a100 .otd-grok-tr")?.textContent), { timeout: 10000 }).toMatch(/^Привет/);
+    // as TweetDeck's non-destructive re-render: the text alone replaced by a new one, the rest of the tweet left
+    const again = () => page.evaluate(() => {
+        const p = document.createElement("p");
+        p.className = "js-tweet-text tweet-text with-linebreaks";
+        p.lang = "en";
+        p.textContent = "Hello again";
+        document.querySelector("#a100 .js-tweet-text").replaceWith(p);
+    });
+    const shown = () => page.evaluate(() => ({
+        translations: [...document.querySelectorAll("#a100 .otd-grok-tr")].map(el => el.textContent.slice(0, 6)),
+        toggles: document.querySelectorAll("#a100 .otd-grok-toggle").length,
+        original: getComputedStyle(document.querySelector("#a100 .js-tweet-text")).display,
+    }));
+    const once = await shown();
+    for(let i = 0; i < 2; i++) {
+        await again();
+        await page.waitForTimeout(400);
+    }
+    await expect.poll(shown).toEqual(once);
+    // the tweet's own once, its quote's beside it
+    expect(once.translations.filter(text => text === "Привет")).toHaveLength(1);
+    expect(once.original).toBe("none");
+});
+
 test("a rate limit pauses until the reset and retries the same tweet", async ({ page }) => {
     await open(page, { rateLimitFirst: true });
     await expect.poll(async () => (await calls(page)).length, { timeout: 15000 }).toBeGreaterThanOrEqual(2);
