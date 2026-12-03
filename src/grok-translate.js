@@ -443,7 +443,10 @@
                 if(text.classList.contains("otd-grok-orig")) ensureToggle(unit);
                 continue;
             }
-            if(claimed) cleanup(unit);
+            // a new text, or one of another tweet: what was put after the one before goes. TweetDeck puts a tweet's text
+            // in again in place as its counts change (non_destructive_chirp_rerender), the rest of the tweet left as
+            // it was, and the translation after it stayed, one more each time
+            cleanup(unit);
             if(!needsTranslation(text)) continue;
 
             // cached ones cost nothing, render them even off screen
