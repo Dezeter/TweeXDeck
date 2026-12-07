@@ -33,6 +33,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             sendResponse(cookie);
         });
         return true;
+    } else if(request.action === 'openAccountAccess') {
+        // from account-access.js through content.js: x.com's own page and nothing else, whatever was asked
+        chrome.tabs.create({ url: "https://x.com/account/access", active: true }).then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
+        return true;
     } else if(request.action === 'download') {
         // from download-media.js through content.js
         if(/^https:\/\/(pbs|video)\.twimg\.com\//.test(request.url)) chrome.downloads.download({ url: request.url, filename: request.filename, conflictAction: 'uniquify' });

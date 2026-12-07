@@ -18,6 +18,11 @@ window.addEventListener('message', async e => {
     } else if(e.data?.action === 'otdServiceWorker' && e.source === window) {
         // the load watchdog -> background script: keep x.com's service worker off, or let it be
         chrome.runtime.sendMessage({ action: 'otdServiceWorker', block: e.data.block === true });
+    } else if(e.data?.action === 'otdOpenAccountAccess' && e.source === window) {
+        // account-access.js -> background script: x.com's check that a person uses the account, in a new tab
+        chrome.runtime.sendMessage({ action: 'openAccountAccess' }, response => {
+            window.postMessage({ otdAccountAccessOpened: response?.ok === true }, '*');
+        });
     } else if(e.data?.action === 'otdGoogleTranslate') {
         // x-articles.js -> background script, which may call Google
         const { id, text, to } = e.data;
