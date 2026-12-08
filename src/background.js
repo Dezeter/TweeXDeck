@@ -202,6 +202,16 @@ chrome.runtime.onMessage.addListener(async (request, sender, sendResponse) => {
             sendResponse(cookies);
         });
         return true;
+    } else if(request.action === 'openAccountAccess') {
+        // from account-access.js through content.js: x.com's own page and nothing else, whatever was asked
+        try {
+            await chrome.tabs.create({ url: "https://x.com/account/access", active: true });
+            sendResponse({ ok: true });
+            return { ok: true };
+        } catch(e) {
+            sendResponse({ ok: false });
+            return { ok: false };
+        }
     } else if(request.action === 'download') {
         // from download-media.js through content.js
         if(/^https:\/\/(pbs|video)\.twimg\.com\//.test(request.url)) chrome.downloads.download({ url: request.url, filename: request.filename, conflictAction: 'uniquify' });

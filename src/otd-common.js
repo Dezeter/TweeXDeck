@@ -87,6 +87,8 @@
             label: { ru: "Подсказки при наборе @имени и #хештега: аккаунты из поиска X с аватаркой, именем и галочкой", en: "Suggestions as you type an @name or #hashtag: accounts from X's search with their picture, name and check" } },
         { key: "longPosts", storage: "OTDlongPosts", section: "compose",
             label: { ru: "Длинные посты, как на x.com с Premium: до 25 000 знаков вместо 280", en: "Long posts, as on x.com with Premium: up to 25,000 characters instead of 280" } },
+        { key: "accountAccess", storage: "OTDaccountAccess", section: "other",
+            label: { ru: "Открывать проверку X «вы человек?» (x.com/account/access) в новой вкладке, когда X её требует", en: "Open X's \"are you a person?\" check (x.com/account/access) in a new tab when X asks for it" } },
         { key: "blockServiceWorker", storage: "OTDblockServiceWorker", section: "other", default: false,
             label: { ru: "Не давать x.com ставить свой service worker: TweetDeck не будет зависать при запуске, но уведомления X в браузере перестанут приходить", en: "Keep x.com's service worker off: TweetDeck won't get stuck at start, but X's notifications in the browser stop" } },
         { key: "loadWatchdog", storage: "OTDloadWatchdog", section: "other",

@@ -3125,6 +3125,31 @@ function learnApi(key, moved, status, body) {
     document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "moved", key, moved: !moved }) }));
 }
 
+// X locking the session till it's confirmed a person uses it: its answer says so, an error of code 326 or with a
+// bounce_location at /account/access, or the request ends up there. account-access.js opens that page for the check;
+// here, the first script on the page, so the first answers are seen too: TweetDeck's through the XMLHttpRequest
+// below, the rest's through fetch. Only X's fields count, not a tweet's text with the address in it.
+const OTD_LOCKED = /"code"\s*:\s*326\b|"bounce_location"\s*:\s*"[^"]*\/account\/access/;
+function otdAccountAccess(status, url, body) {
+    const there = /^https:\/\/([a-z]+\.)?(x|twitter)\.com\/account\/access/.test(String(url || ""));
+    // a long answer's errors come first in it
+    if(!there && !OTD_LOCKED.test(String(body || "").slice(0, 4000))) return;
+    window.__otdAccountAccess = { at: Date.now(), status, code: (String(body || "").match(/"code"\s*:\s*(\d+)/) || [])[1] || "", there };
+    document.dispatchEvent(new CustomEvent("otd-account-access", { detail: JSON.stringify(window.__otdAccountAccess) }));
+}
+const otdNativeFetch = window.fetch;
+window.fetch = async function (...args) {
+    const res = await otdNativeFetch.apply(this, args);
+    try {
+        const url = String(res.url || "");
+        if (/^https:\/\/([a-z]+\.)?(x|twitter)\.com\//.test(url)) {
+            if (/\/account\/access/.test(new URL(url).pathname)) otdAccountAccess(res.status, url, "");
+            else if (res.status === 401 || res.status === 403) res.clone().text().then(body => otdAccountAccess(res.status, url, body)).catch(() => {});
+        }
+    } catch (e) {}
+    return res;
+};
+
 // wrap the XMLHttpRequest
 XMLHttpRequest = function () {
     return new Proxy(new OriginalXHR(), {
@@ -3175,6 +3200,11 @@ XMLHttpRequest = function () {
                 this.otdId = ++otdRequests;
                 this.addEventListener("loadend", () => {
                     document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "response", id: this.otdId, method, url: String(url).split("?")[0], status: this.status }) }));
+                    let body = "";
+                    try {
+                        if (this.status >= 400 || this.status === 200) body = String(this.responseText || "").slice(0, 4000);
+                    } catch (e) {}
+                    otdAccountAccess(this.status, this.responseURL, body);
                 });
             }
 
