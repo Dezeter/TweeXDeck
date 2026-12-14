@@ -61,6 +61,35 @@ test("a profile's website is the site's address", async ({ page }) => {
     expect(result.rendered).toEqual(["https://alice.example/"]);
 });
 
+// A post's own address, as "Copy link to this Tweet", its time and the quote's address give it, is x.com's; a link
+// to a post at x.com (or www., mobile.) is a post's link, opened in TweeXDeck, as one at twitter.com is
+test("a post's address is x.com's; a link to a post at x.com is a post's link, as at twitter.com", async ({ page }) => {
+    await open(page);
+    const result = await page.evaluate(() => {
+        const text = "см https://t.co/a и https://t.co/b";
+        const json = {
+            id_str: "100", full_text: text, text, created_at: new Date().toUTCString(), source: "web",
+            user: { id_str: "10", screen_name: "alice", name: "alice", profile_image_url_https: "", entities: {} },
+            entities: { hashtags: [], user_mentions: [], symbols: [], urls: [
+                { url: "https://t.co/a", expanded_url: "https://x.com/bob/status/200", display_url: "x.com/bob/status/200", indices: [3, 17] },
+                { url: "https://t.co/b", expanded_url: "https://twitter.com/carol/status/300", display_url: "twitter.com/carol/status/300", indices: [20, 34] },
+            ] },
+        };
+        const chirp = window.__client.processTweet(json);
+        const holder = document.createElement("div");
+        holder.innerHTML = chirp.htmlText;
+        return {
+            url: chirp.getChirpURL(),
+            links: [...holder.querySelectorAll("a")].map(a => ({ rel: a.getAttribute("rel"), tweet: a.dataset.tweetId ?? null })),
+            ids: ["https://x.com/bob/status/200", "https://www.x.com/bob/status/200?s=20", "https://mobile.twitter.com/bob/status/200", "https://twitter.com/bob/status/200",
+                "https://example.com/bob/status/200", "https://xx.com/bob/status/200", "https://x.com.example/bob/status/200"].map(url => TD.util.extractTweetIdFromPermalink(url) ?? null),
+        };
+    });
+    expect(result.url).toBe("https://x.com/alice/status/100");
+    expect(result.links).toEqual([{ rel: "tweet", tweet: "200" }, { rel: "tweet", tweet: "300" }]);
+    expect(result.ids).toEqual(["200", "200", "200", "200", null, null, null]);
+});
+
 test("OTDcleanLinks=0 keeps t.co", async ({ page }) => {
     await open(page, { OTDcleanLinks: "0" });
     expect((await renderedLink(page))[0].href).toBe("https://t.co/abc123");
