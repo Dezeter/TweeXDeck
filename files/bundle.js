@@ -971,7 +971,7 @@ document.body.addEventListener("click", function (e) {
                 w = /\B(?=(\d{3})+(?!\d))/g,
                 b = /^[@\uff20]?/,
                 y =
-                    /^https?:\/\/twitter\.com\/([a-zA-Z0-9_-]+)(?:(?:\/status(?:es)?\/([0-9]+))?|(?:(\/(?:lists|timelines)\/)|\/)?([a-zA-Z0-9_-]+))\/?(\?.*)?$/,
+                    /^https?:\/\/(?:(?:www|mobile)\.)?(?:twitter|x)\.com\/([a-zA-Z0-9_-]+)(?:(?:\/status(?:es)?\/([0-9]+))?|(?:(\/(?:lists|timelines)\/)|\/)?([a-zA-Z0-9_-]+))\/?(\?.*)?$/,
                 _ = [
                     "404",
                     "500",
@@ -37740,7 +37740,7 @@ document.body.addEventListener("click", function (e) {
                 if (cleanText.endsWith("…")) {
                     if (this.text.length >= 100 && this.text.length < 400) {
                         let id = this.retweetedStatus ? this.retweetedStatus.id : this.id;
-                        this.htmlText += ` <a href="https://twitter.com/${this.user.screenName}/status/${id}" onclick="expandTweet(event, '${id}')" class="expand-tweet" data-clicked="false">Expand tweet</a>`;
+                        this.htmlText += ` <a href="https://x.com/${this.user.screenName}/status/${id}" onclick="expandTweet(event, '${id}')" class="expand-tweet" data-clicked="false">Expand tweet</a>`;
                     }
                 }
             }),
@@ -37882,7 +37882,7 @@ document.body.addEventListener("click", function (e) {
             }),
             (TD.services.TwitterStatus.prototype.getChirpURL = function () {
                 var e = this.getMainTweet();
-                return "https://twitter.com/" + e.user.screenName + "/status/" + e.id;
+                return "https://x.com/" + e.user.screenName + "/status/" + e.id;
             }),
             (TD.services.TwitterStatus.prototype.getTrueID = function () {
                 var e = this.getMainTweet();

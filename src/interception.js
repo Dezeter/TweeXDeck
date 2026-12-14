@@ -1059,6 +1059,61 @@ async function sendForYou(xhr) {
     respond(xhr, status >= 200 && status < 300 ? 200 : status || 503);
 }
 
+// A video's upload, by TweetDeck's uploader (INIT, APPEND, FINALIZE, then STATUS till X has made it): the uploader
+// tells X a GIF's use, media_category=tweet_gif, but not a video's, and X makes a video without one into fewer and
+// poorer sizes than the same file posted on x.com, which names it tweet_video. So it's named that here too. How X
+// takes it is reported to the load watchdog, the size, the use, and its answers till the video is made or failed.
+let otdUpload = null;
+function otdUploadAnswer(xhr) {
+    let answer = {};
+    try {
+        answer = JSON.parse(xhr.responseText || "{}") || {};
+    } catch (e) {}
+    return answer;
+}
+function otdUploadReport(state) {
+    const u = otdUpload;
+    if (!u) return;
+    const text = `${(u.size / 1048576).toFixed(1)} MB ${u.type} as ${u.category}${u.named ? " (TweeXDeck named it)" : ""}: ${state}, ${Math.round((Date.now() - u.at) / 1000)} s after it started`;
+    document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "upload", text }) }));
+}
+function otdVideoUpload(xhr) {
+    let params;
+    try {
+        params = new URL(xhr.modUrl).searchParams;
+    } catch (e) {
+        return;
+    }
+    const command = params.get("command");
+    if (command === "INIT") {
+        const type = params.get("media_type") || "";
+        if (!/^video\//.test(type)) return;
+        const category = params.get("media_category");
+        if (!category) xhr.modUrl += "&media_category=tweet_video";
+        const upload = otdUpload = { at: Date.now(), type, size: Number(params.get("total_bytes")) || 0, category: category || "tweet_video", named: !category, id: "" };
+        xhr.addEventListener("load", () => {
+            if (otdUpload !== upload) return;
+            const answer = otdUploadAnswer(xhr);
+            upload.id = String(answer.media_id_string || "");
+            otdUploadReport(xhr.status >= 200 && xhr.status < 300 ? "sending" : `X refused it, HTTP ${xhr.status}${answer.errors?.[0]?.message ? ` (${answer.errors[0].message})` : ""}`);
+        });
+        return;
+    }
+    if (command !== "FINALIZE" && command !== "STATUS") return;
+    const upload = otdUpload;
+    if (!upload || !upload.id || params.get("media_id") !== upload.id) return;
+    xhr.addEventListener("load", () => {
+        if (otdUpload !== upload) return;
+        const answer = otdUploadAnswer(xhr);
+        const info = answer.processing_info;
+        if (xhr.status < 200 || xhr.status >= 300) otdUploadReport(`X answered ${command} with HTTP ${xhr.status}${answer.errors?.[0]?.message ? ` (${answer.errors[0].message})` : ""}`);
+        else if (!info || info.state === "succeeded") otdUploadReport("made by X");
+        else if (info.state === "failed") otdUploadReport(`X failed to make it${info.error ? ` (${[info.error.name, info.error.message].filter(Boolean).join(": ")})` : ""}`);
+        else if (info.state === "pending") otdUploadReport("waiting for X to make it");
+        else otdUploadReport(`X is making it${info.progress_percent ? `, ${info.progress_percent}%` : ""}`);
+    });
+}
+
 let counter = 0;
 let bookmarkTimes = {};
 const OriginalXHR = XMLHttpRequest;
@@ -2385,6 +2440,17 @@ const proxyRoutes = [
 
             return res;
         },
+    },
+    // Media upload: a video named tweet_video, as x.com names it (otdVideoUpload above)
+    {
+        path: /^\/(1\.1|i)\/media\/upload\.json$/,
+        method: "POST",
+        beforeRequest: (xhr) => otdVideoUpload(xhr),
+    },
+    {
+        path: /^\/(1\.1|i)\/media\/upload\.json$/,
+        method: "GET",
+        beforeRequest: (xhr) => otdVideoUpload(xhr),
     },
     // Tweet creation
     {
