@@ -17,6 +17,8 @@ This is an independently developed fork of [OldTweetDeck by dimden](https://gith
 - [X Articles](#x-articles) in columns and a reader for them, translated with Google Translate
 - [Smart cashtags](#smart-cashtags): "$Index" instead of a token's address in a tweet's text, and a card with its price and chart, as on x.com
 - [Grouped notifications](#grouped-notifications): likes, retweets and follows like on x.com
+- [Notifications on the side](#notifications-on-the-side): a button in the left menu slides the column out over the others when you want to look, with a count of what's new
+- [A new post box](#new-post-box) as on x.com, in place of TweetDeck's "New Tweet" panel
 - [Replies to other people hidden](#replies-in-home-columns) in home columns
 - [All replies](#all-replies-in-the-tweet-view) in the tweet view, and [your sent replies](#instant-replies) shown right away
 - [Pasting images](#pasting-images) into the compose box with Ctrl+V
@@ -91,6 +93,8 @@ The same settings are kept in `localStorage`, so they can also be changed from t
 | TweeXDeck's language (default: the browser's) | `OTDuiLang`, `'ru'` or `'en'` |
 | Hiding replies in home columns | `OTDhideHomeReplies` |
 | Grouping notifications | `OTDgroupNotifications` |
+| Notifications on the side | `OTDsideNotifications` |
+| The new post box | `OTDmodernComposer` |
 | Holding a column under the pointer | `OTDpauseOnHover` |
 | A column that doesn't jump | `OTDsteadyColumns` |
 | No "Show more" in columns | `OTDfillGaps` |
@@ -160,6 +164,10 @@ Ctrl+V of an image in the tweet or reply box attaches it, the same as picking it
 
 A quote Tweet can have images and video too, as on x.com: TweetDeck kept them apart ("Quoted Tweets cannot contain images"), which X no longer does. Such a Tweet shows the quoted one under its media, in columns and opened. A direct message still takes a Tweet or an image.
 
+## New post box
+
+TweetDeck's "New Tweet" panel is drawn as x.com's: in the columns' colour and a little wider (360px), the accounts as round avatars with the one you post from ringed, a text box without a frame that grows with what you type, and under a hairline a row of icons (image, emoji, GIF, schedule, direct message) with **Post** at its end. A picked date is shown over the text and the button says **Schedule**; the calendar opens under the row. TweetDeck's words are X's: "New post", "Post". It's still TweetDeck's own box, with everything it does: several accounts, replies, quotes, media, scheduled tweets, direct messages and "Stay open".
+
 ## Long posts
 
 A post can be longer than 280 characters, as on x.com with X Premium: the tweet box counts up to 25,000 and lets it go. A post of up to 280 goes as before; a longer one goes the way x.com sends it, with X's `CreateNoteTweet`. Its id and the features it needs are read from x.com's own pages (its `main.js` and homepage) the first time, then kept for a day, so a new id at X doesn't break it. When X refuses the post (without Premium, for one), TweetDeck says it failed and why, and the box keeps it.
@@ -223,6 +231,10 @@ The "…" menu of a tweet has more, after [Better TweetDeck](https://github.com/
 - **Mute #hashtag** for each hashtag of the tweet and **Mute tweets from "Twitter for iPhone"** for the app it was sent from, next to "Mute @user". They go to TweetDeck's own Settings → Mute, where they can be removed.
 
 Under other people's tweets there can be **Mute** and **Block** buttons, next to reply, retweet and like. Both ask before doing it. They're off by default; switch them on in [Settings](#settings).
+
+## Notifications on the side
+
+**Notifications** in the left menu, over "Add column", takes the notifications column out of the row and slides it out over the other columns, from the left, the whole height; the button again, Esc or a click on another column puts it away, and it takes no room meanwhile. The button counts what came since you last looked. It is TweetDeck's own column, updating as before, with its settings, filters and everything you do with a tweet in it. The button adds the column if there isn't one. The columns button in its header puts it back among the columns, where the panel button next to its settings sends it to the side again. With a column per account, each comes out, side by side.
 
 ## Columns
 

@@ -72,6 +72,7 @@ async function main() {
             load("/src/settings.js"),
             load("/src/palette.js"),
             load("/src/group-notifications.js"),
+            load("/src/side-notifications.js"),
             load("/src/clean-links.js"),
             load("/src/absolute-time.js"),
             load("/src/media-layout.js"),
@@ -87,6 +88,7 @@ async function main() {
             load("/src/emoji-picker.js"),
             load("/src/gif-picker.js"),
             load("/src/typeahead.js"),
+            load("/src/modern-composer.js"),
             load("/src/long-posts.js"),
             load("/src/tweet-actions.js"),
         ]);
