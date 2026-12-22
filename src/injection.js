@@ -59,6 +59,7 @@ async function main() {
             load("/src/theme.js"),
             load("/src/icons.js"),
             load("/src/grok-translate.js"),
+            load("/src/grok-history.js"),
             load("/src/grok-chat.js"),
             load("/src/hide-home-replies.js"),
             load("/src/self-threads.js"),
