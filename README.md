@@ -13,6 +13,7 @@ This is an independently developed fork of [OldTweetDeck by dimden](https://gith
 ## What's added
 
 - [Auto-translation](#grok-auto-translation) of tweets with Grok, to the language you choose
+- [A chat with Grok](#grok-chat) in a panel beside the columns: "Ask Grok" under any tweet explains it
 - [X Articles](#x-articles) in columns and a reader for them, translated with Google Translate
 - [Smart cashtags](#smart-cashtags): "$Index" instead of a token's address in a tweet's text, and a card with its price and chart, as on x.com
 - [Grouped notifications](#grouped-notifications): likes, retweets and follows like on x.com
@@ -83,6 +84,7 @@ The same settings are kept in `localStorage`, so they can also be changed from t
 | Feature | Key |
 |---|---|
 | Translating tweets with Grok | `OTDgrokTranslate` |
+| The chat with Grok | `OTDgrokChat` |
 | Translating articles with Google | `OTDarticlesTranslate` |
 | Translating Spaces captions with Google | `OTDspacesTranslate` |
 | Language to translate to (default: the browser's) | `OTDgrokTranslateLang`, e.g. `'ru'` |
@@ -132,6 +134,12 @@ Only tweets that stay on screen are translated, at most 20 per minute, and trans
 TweetDeck's own translation, "Translate this Tweet" in a tweet's menu and "Translate Tweet" under an opened one ("Translated from … by Microsoft"), is gone, as of 5.20: Grok's translates.
 
 The language to translate to is the browser's unless you pick another in [Settings](#settings).
+
+## Grok chat
+
+"Ask Grok" under a tweet (the sparkle before "…") and "Grok" in the left menu open a panel on the right with X's Grok, as x.com has it. Asked from a tweet, it explains it at once: the tweet's text, author, date, link, what its pictures are described as and the tweet it quotes go with the first question. The answer appears as it's written, further questions go on in the same chat, and "New chat" or "Ask Grok" on another tweet starts over. Where the window is at least 1000 pixels wide, the columns make room for the panel.
+
+It's your X account's Grok, with its limits, and its chats are listed on x.com/i/grok too. X has no public API for it: TweeXDeck asks the same addresses x.com's web app does, so it can stop working when X changes them. What X says when it refuses is shown in the panel; the "Grok chat" line of the [report](#when-tweetdeck-doesnt-load) says more, without what was asked or answered.
 
 ## Replies in home columns
 
