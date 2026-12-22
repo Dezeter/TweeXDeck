@@ -1,7 +1,16 @@
-// Links in tweets lead to the site itself instead of through t.co, and so does the website in a profile.
+// Links in tweets lead to the site itself instead of through t.co, and so does the website in a profile. Names,
+// @mentions and tweets' times lead to x.com, not to twitter.com as TweetDeck writes them.
 // Loaded by injection.js after otd-common.js. Switch "cleanLinks".
 (() => {
     if(!OTD.isOn("cleanLinks")) return;
+
+    // TweetDeck writes twitter.com into its templates and its code alike; a name with a slash after it too
+    OTD.watch(() => {
+        for(const link of document.querySelectorAll('a[href^="https://twitter.com/"]')) {
+            link.setAttribute("href", link.getAttribute("href").replace("https://twitter.com/", "https://x.com/").replace(/^(https:\/\/x\.com\/\w+)\/$/, "$1"));
+        }
+    });
+
     const util = window.TD?.util;
     if(!util?.createUrlAnchor) return;
 

@@ -200,7 +200,9 @@ Notifications are grouped the way x.com shows them: likes and retweets of the sa
 
 ## Links and time
 
-Links in tweets and the website in a profile lead straight to the site instead of through t.co. Hovering a link shows where it goes.
+Links in tweets and the website in a profile lead straight to the site instead of through t.co. Hovering a link shows where it goes. Names, @mentions and tweets' times lead to x.com rather than twitter.com.
+
+A click on a name opens TweetDeck's own window with the profile. When X refuses TweetDeck's old request for it, TweeXDeck asks the way x.com does.
 
 Tweet times can show the time and date instead of "5m": "14:05" for today, "26 окт., 14:05" this year, "26.10.2025" before, in your browser's language. This one is off by default, switch it on in [Settings](#settings).
 
