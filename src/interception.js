@@ -1059,6 +1059,106 @@ async function sendForYou(xhr) {
     respond(xhr, status >= 200 && status < 300 ? 200 : status || 503);
 }
 
+// A profile: a click on a name opens TweetDeck's window for it, which asks users/show and only closes again when
+// X refuses. Refused, the user is asked for as x.com asks, with UserByScreenName or UserByRestId by x.com's own id
+// and features, and answered in users/show's shape. X's "no such user" and "suspended" are answers, kept as they are.
+const USER_FEATURES = {"hidden_profile_subscriptions_enabled":true,"responsive_web_graphql_exclude_directive_enabled":true,"verified_phone_label_enabled":false,"subscriptions_verification_info_is_identity_verified_enabled":true,"subscriptions_verification_info_verified_since_enabled":true,"highlights_tweets_tab_ui_enabled":true,"responsive_web_twitter_article_notes_tab_enabled":false,"creator_subscriptions_tweet_preview_api_enabled":true,"responsive_web_graphql_skip_user_profile_image_extensions_enabled":false,"responsive_web_graphql_timeline_navigation_enabled":true};
+// ids x.com had before, for when x.com's main.js can't be read
+const USER_QUERIES = {
+    UserByScreenName: { id: "NimuplG1OB7Fd2btCLdBOw", features: USER_FEATURES },
+    UserByRestId: { id: "tD8zKvQzwY3kdx5yz6YmOw", features: USER_FEATURES },
+};
+// X moves fields out of `legacy` into `core`, `avatar` and others, as with a tweet's user
+function userFromGraphQL(result) {
+    const legacy = result.legacy || {};
+    const user = { ...legacy, id_str: result.rest_id, id: +result.rest_id };
+    const first = (...values) => values.find(value => value !== undefined && value !== null);
+    user.screen_name = first(result.core?.screen_name, legacy.screen_name, "");
+    user.name = first(result.core?.name, legacy.name, user.screen_name);
+    user.created_at = first(result.core?.created_at, legacy.created_at);
+    user.profile_image_url_https = first(legacy.profile_image_url_https, result.avatar?.image_url, "");
+    user.profile_banner_url = first(legacy.profile_banner_url, result.banner?.image_url);
+    user.description = first(legacy.description, result.profile_bio?.description, "");
+    user.entities = first(legacy.entities, result.profile_bio?.entities, { description: { urls: [] } });
+    user.url = first(legacy.url, result.website?.url);
+    user.location = first(result.location?.location, typeof legacy.location === "string" ? legacy.location : undefined, "");
+    user.followers_count = first(legacy.followers_count, result.relationship_counts?.followers, 0);
+    user.friends_count = first(legacy.friends_count, result.relationship_counts?.following, 0);
+    user.statuses_count = first(legacy.statuses_count, result.tweet_counts?.tweets, 0);
+    user.protected = !!first(result.privacy?.protected, legacy.protected);
+    user.verified = !!(result.verification?.verified || result.is_blue_verified || legacy.verified);
+    if (result.is_blue_verified) user.verified_type = "Blue";
+    for (const key of ["following", "followed_by", "blocking", "blocked_by", "muting"]) {
+        const value = first(result.relationship_perspectives?.[key], legacy[key]);
+        if (value !== undefined) user[key] = value;
+    }
+    return user;
+}
+// x.com's answer for a user, as users/show gives one; null when it couldn't be asked
+async function userByGraphQL(screenName, userId, get) {
+    const name = screenName ? "UserByScreenName" : "UserByRestId";
+    const storage = `OTD${name}Query`;
+    let query;
+    try {
+        query = await graphqlQuery(name, "query", storage);
+    } catch (e) {
+        console.warn(`${name} isn't in x.com's main.js, asked by the id it had:`, e);
+        query = USER_QUERIES[name];
+    }
+    const variables = { ...(screenName ? { screen_name: screenName } : { userId }), withSafetyModeUserFields: true };
+    const { status, text } = await get(`https://${location.hostname}/i/api/graphql/${query.id}/${name}?${generateParams(query.features, variables)}`);
+    // an id X has dropped: asked again next time
+    if (status === 400 || status === 404) delete localStorage[storage];
+    if (status < 200 || status >= 300) return null;
+    let data;
+    try {
+        data = JSON.parse(text);
+    } catch (e) {
+        return null;
+    }
+    const result = data?.data?.user?.result;
+    if (result?.rest_id && result.__typename !== "UserUnavailable") return { status: 200, text: JSON.stringify(userFromGraphQL(result)) };
+    if (!result && (!data?.data || data.errors?.length)) return null;
+    const suspended = result?.reason === "Suspended";
+    // codes TweetDeck has words for: 63 and, at show.json, 34 ("That user does not exist")
+    return { status: suspended ? 403 : 404, text: JSON.stringify({ errors: [suspended ? { code: 63, message: "User has been suspended." } : { code: 34, message: "User not found." }] }) };
+}
+async function sendUserShow(xhr) {
+    const params = new URL(xhr.originalUrl).searchParams;
+    const screenName = params.get("screen_name"), userId = params.get("user_id");
+    // as send() sends a request it opens, which these aren't
+    const get = async url => {
+        const { origin, pathname } = new URL(url);
+        const report = entry => document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ id: xhr.otdId, method: "GET", url: origin + pathname, ...entry }) }));
+        report({ kind: "request" });
+        try {
+            const headers = { ...xhr.modReqHeaders };
+            if (localStorage.device_id) headers["X-Client-UUID"] = localStorage.device_id;
+            if (window.solveChallenge) headers["x-client-transaction-id"] = await solveChallenge(pathname, "GET");
+            const res = await fetch(url, { headers, credentials: "include" });
+            const text = await res.text();
+            report({ kind: "response", status: res.status });
+            return { status: res.status, text };
+        } catch (e) {
+            console.error(origin + pathname, e);
+            report({ kind: "response", status: 0, error: String(e?.message || e) });
+            return { status: 0, text: "" };
+        }
+    };
+    let answer = await get(xhr.modUrl);
+    if (xhr.apiKey) learnApi(xhr.apiKey, xhr.apiMoved, answer.status, answer.text);
+    const refused = (answer.status < 200 || answer.status >= 300) && !/"code"\s*:\s*(50|63)\b/.test(answer.text);
+    if (refused && (screenName || userId)) {
+        try {
+            answer = await userByGraphQL(screenName, userId, get) || answer;
+        } catch (e) {
+            console.error("user by GraphQL", e);
+        }
+    }
+    xhr.storage.body = answer.text;
+    respond(xhr, answer.status || 503);
+}
+
 // A video's upload, by TweetDeck's uploader (INIT, APPEND, FINALIZE, then STATUS till X has made it): the uploader
 // tells X a GIF's use, media_category=tweet_gif, but not a video's, and X makes a video without one into fewer and
 // poorer sizes than the same file posted on x.com, which names it tweet_video. So it's named that here too. How X
@@ -2210,6 +2310,9 @@ const proxyRoutes = [
     {
         path: "/1.1/users/show.json",
         method: "GET",
+        openHandler: (xhr, method, url, async, username, password) => xhr.open(method, url, async, username, password),
+        sendHandler: (xhr) => sendUserShow(xhr),
+        afterRequest: (xhr) => xhr.storage.body,
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
             xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
