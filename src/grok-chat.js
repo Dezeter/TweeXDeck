@@ -134,7 +134,7 @@
                     if(escaped) escaped = false;
                     else if(c === "\\") escaped = true;
                     else if(c === '"') string = false;
-                } else if(c === '"') string = true;
+                } else if(c === '"' && depth) string = true;
                 else if(c === "{") {
                     if(depth++ === 0) start = at;
                 } else if(c === "}" && depth > 0 && --depth === 0) {
@@ -457,7 +457,11 @@
                 : `no words from ${host}${turn.problem ? `: ${turn.problem.slice(0, 120)}` : `, the answer's fields: ${[...turn.keys].join(", ") || "none"}; tags: ${[...turn.tags].join(", ") || "none"}`}`);
         } catch(e) {
             if(controller.signal.aborted) turn.stopped = true;
-            else turn.error = e;
+            else {
+                turn.error = e;
+                // X's refusals have their status and are in the report already, what broke without one isn't
+                if(e?.status === undefined) report(`failed after ${turn.text.length} characters: ${String(e?.message || e).slice(0, 120)}`);
+            }
         }
         cancelAnimationFrame(frame);
         if(mine !== chat) return;
@@ -483,7 +487,8 @@
     // "Ask Grok" under a tweet: the panel with a chat about it, explaining it at once as x.com's button does
     function askAbout(post) {
         show();
-        if(chat.post?.id === post.id) return;
+        // asked about it already: the chat as it was, unless nothing came of it, then asked again
+        if(chat.post?.id === post.id && (running || chat.history.length)) return;
         reset(post);
         send(LABEL.explain);
     }

@@ -185,6 +185,10 @@ test("what X refuses is said in the panel and in the report: the limit, a missin
     await ask(other, "100");
     await expect(panel(other).locator(".otd-grok-error")).toContainText("X не начал чат с Grok (HTTP 404)");
     expect(await other.evaluate(() => window.__told.filter(e => e.kind === "grok").map(e => e.text))).toEqual(["no chat by the id it had: HTTP 404, query not found"]);
+    // nothing came of it: the same tweet's button asks again
+    await ask(other, "100");
+    await expect.poll(() => other.evaluate(() => window.__told.filter(e => e.kind === "grok").length)).toBe(2);
+    await expect(panel(other).locator(".otd-grok-question")).toHaveCount(1);
 });
 
 test("grok.x.com not there: asked on x.com itself; an answer in an unknown shape names its fields", async ({ page }) => {
@@ -222,6 +226,27 @@ test("Stop ends the answer where it is", async ({ page }) => {
     await expect(panel(page).locator(".otd-grok-note")).toHaveText("Остановлено");
     await expect(panel(page).locator(".otd-grok-send")).toHaveText("Отправить");
     expect(await panel(page).locator(".otd-grok-error").count()).toBe(0);
+});
+
+test("a connection lost mid-answer keeps what came and is in the report", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+        const real = window.fetch;
+        window.fetch = (url, init) => {
+            if(!String(url).includes("add_response")) return real(url, init);
+            const body = new ReadableStream({ start: controller => {
+                controller.enqueue(new TextEncoder().encode('{"result":{"message":"Половина","messageTag":"final"}}\n'));
+                setTimeout(() => controller.error(new TypeError("network error")), 50);
+            } });
+            return Promise.resolve(new Response(body, { status: 200 }));
+        };
+    });
+    await page.click(".otd-grok-nav");
+    await panel(page).locator("textarea").fill("обрыв");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-error")).toContainText("Нет связи с Grok");
+    await expect(panel(page).locator(".otd-grok-answer p")).toHaveText("Половина");
+    expect(await page.evaluate(() => window.__told.filter(e => e.kind === "grok").at(-1).text)).toBe("failed after 8 characters: network error");
 });
 
 test("OTDgrokChat=0: no buttons", async ({ page }) => {
