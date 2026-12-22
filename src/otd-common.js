@@ -57,6 +57,8 @@
             label: { ru: "Загружать все ответы при просмотре твита", en: "Load all replies when viewing a tweet" } },
         { key: "instantReplies", storage: "OTDinstantReplies", section: "tweets",
             label: { ru: "Показывать свой ответ сразу после отправки", en: "Show your reply right after sending it" } },
+        { key: "grokChat", storage: "OTDgrokChat", section: "tweets",
+            label: { ru: "Grok: «Спросить Grok» под твитом и «Grok» в меню слева — панель с чатом, где Grok объясняет твит и отвечает на вопросы", en: "Grok: \"Ask Grok\" under tweets and \"Grok\" in the left menu — a chat panel where Grok explains a post and answers questions" } },
         { key: "articles", storage: "OTDarticles", section: "tweets",
             label: { ru: "X Articles: заголовок и начало вместо ссылки, чтение в окне", en: "X Articles: title and beginning instead of the link, a reader" } },
         { key: "smartCashtags", storage: "OTDsmartCashtags", section: "tweets",

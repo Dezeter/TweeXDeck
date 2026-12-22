@@ -1,0 +1,256 @@
+// Grok's chat (grok-chat.js): "Ask Grok" under a tweet TweetDeck rendered and "Grok" in its left menu open the panel;
+// X's CreateGrokConversation and 2/grok/add_response.json stubbed
+const { test, expect } = require("@playwright/test");
+const { openPage, addTweetDeck, addScripts, addAccount } = require("./helpers");
+
+test.use({ locale: "ru-RU", viewport: { width: 1100, height: 800 } });
+
+const answer = (...objects) => objects.map(o => JSON.stringify(o)).join("\n") + "\n";
+const word = (message, extra = {}) => ({ result: { message, sender: "ASSISTANT", messageTag: "final", ...extra } });
+
+// `replies`: add_response's answers in turn, [status, body, headers]; `create`: CreateGrokConversation's
+async function open(page, { storage, replies = [], create = [200, { data: { create_grok_conversation: { conversation_id: "555" } } }] } = {}) {
+    const asked = [];
+    const cors = request => ({
+        "access-control-allow-origin": "http://otd.test",
+        "access-control-allow-credentials": "true",
+        "access-control-allow-methods": "GET, POST",
+        "access-control-allow-headers": request.headers()["access-control-request-headers"] || "",
+        "access-control-expose-headers": "x-rate-limit-reset",
+    });
+    const handler = route => {
+        const request = route.request();
+        const headers = cors(request);
+        if(request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+        const url = new URL(request.url());
+        asked.push({ url: request.url(), headers: request.headers(), body: JSON.parse(request.postData() || "null") });
+        if(url.pathname.endsWith("/CreateGrokConversation")) return route.fulfill({ status: create[0], headers, contentType: "application/json", body: JSON.stringify(create[1]) });
+        const [status, body, extra = {}] = replies.shift() || [500, ""];
+        return route.fulfill({ status, headers: { ...headers, ...extra }, contentType: "application/json", body: typeof body === "string" ? body : JSON.stringify(body) });
+    };
+    await openPage(page, { storage, routes: { "https://otd.test/": handler, "https://grok.otd.test/": handler } });
+    await page.evaluate(() => {
+        window.solveChallenge = async (path, method) => `tid:${method}:${path}`;
+        document.cookie = "ct0=csrf123";
+        window.__told = [];
+        document.addEventListener("otd-diagnostic", e => window.__told.push(JSON.parse(e.detail)));
+    });
+    await addTweetDeck(page, { css: true });
+    await addAccount(page);
+    await addScripts(page, "src/otd-common.js", "src/grok-chat.js");
+    await page.evaluate(() => {
+        TD.settings.getColumnWidth = () => "medium";
+        const user = (id, screenName) => ({ id_str: id, screen_name: screenName, name: screenName.toUpperCase(), profile_image_url_https: "", entities: {} });
+        const tweet = (id, author, text, entities = {}, extra = {}) => ({ id_str: id, full_text: text, text, created_at: "Tue Dec 22 10:30:00 +0000 2026", source: "web", user: author,
+            entities: { hashtags: [], user_mentions: [], symbols: [], urls: [], ...entities }, extended_entities: entities.media ? { media: entities.media } : undefined, ...extra });
+        const photo = { id_str: "9", type: "photo", media_url_https: "https://pbs.twimg.com/media/P.jpg", original_info: { width: 8, height: 8 }, ext_alt_text: "a chart", url: "https://t.co/m", display_url: "pic.x.com/m",
+            expanded_url: "https://x.com/i/status/100/photo/1", indices: [30, 44], sizes: { large: { w: 8, h: 8 }, medium: { w: 8, h: 8 }, small: { w: 8, h: 8 }, thumb: { w: 8, h: 8 } } };
+        const chirps = [
+            window.__client.processTweet(tweet("100", user("10", "alice"), "Cats &amp; dogs https://t.co/x https://t.co/m", {
+                urls: [{ url: "https://t.co/x", expanded_url: "https://example.com/cats", display_url: "example.com/cats", indices: [12, 29] }], media: [photo] })),
+            window.__client.processTweet(tweet("700", user("20", "bob"), "nice https://t.co/q", { urls: [{ url: "https://t.co/q", expanded_url: "https://x.com/alice/status/650", display_url: "x.com/alice/sta…", indices: [5, 19] }] },
+                { is_quote_status: true, quoted_status_id_str: "650", quoted_status: tweet("650", user("10", "alice"), "the quoted one") })),
+        ];
+        window.__chirps = Object.fromEntries(chirps.map(c => [c.id, c]));
+        TD.controller.columnManager = {
+            get: () => null, getAll: () => ({}),
+            findChirpByAccountKey: ({ chirpId }) => window.__chirps[chirpId] || null,
+        };
+        // TweetDeck's left menu and the area of its columns, as it lays them out
+        document.body.insertAdjacentHTML("beforeend", `<div class="application">${TD.ui.template.render("topbar/app_header", {})}<div class="app-content"><section class="js-column column" data-column="c1" style="width:340px"><div class="js-column-scroller column-scroller"><div class="js-chirp-container chirp-container"></div></div></section></div></div>`);
+        const container = document.querySelector(".js-chirp-container");
+        for(const chirp of chirps) container.insertAdjacentHTML("beforeend", chirp.render({ mediaPreviewSize: "medium" }));
+        window.__opened = 0;
+        container.querySelectorAll("article").forEach(a => a.addEventListener("click", () => window.__opened++));
+    });
+    return asked;
+}
+const ask = (page, id) => page.click(`article[data-key="${id}"] .otd-grok-ask a`);
+const panel = page => page.locator(".otd-grok-panel");
+const chats = asked => asked.filter(a => a.url.includes("add_response"));
+
+test("\"Ask Grok\" under a tweet explains it at once: the tweet goes with the question, the answer as text", async ({ page }) => {
+    const asked = await open(page, { replies: [[200, answer(
+        { userChatItemId: "u", agentChatItemId: "a" },
+        word("Searching", { isThinking: true, messageTag: "header" }),
+        word("**Коты** и собаки. <grok:render type=\"render_inline_citation\"><argument name=\"citation_id\">1</argument></grok:render>\n\n- один\n- [два](https://example.com/2)"),
+        word("\n\n<img src=x onerror=window.__owned=1>"),
+        { result: { isSoftStop: true } },
+    )]] });
+    // the row stays on one line, the button before "…"
+    const row = await page.evaluate(() => {
+        const ul = document.querySelector('article[data-key="100"] ul.js-tweet-actions');
+        return { order: [...ul.children].map(li => li.classList.contains("otd-grok-ask") ? "GROK" : li.querySelector("a").getAttribute("rel")), lines: new Set([...ul.children].map(li => li.offsetTop)).size };
+    });
+    expect(row).toEqual({ order: ["reply", "retweet", "favorite", "GROK", "actionsMenu"], lines: 1 });
+
+    await ask(page, "100");
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page).locator(".otd-grok-question")).toHaveText("Объясни этот пост");
+    const said = panel(page).locator(".otd-grok-answer");
+    await expect(said.locator("strong")).toHaveText("Коты");
+    await expect(said.locator("li")).toHaveText(["один", "два"]);
+    await expect(said.locator("li a")).toHaveAttribute("href", "https://example.com/2");
+    // Grok's words are text, never markup, and its citation marks are gone
+    await expect(said).toContainText("<img src=x onerror=window.__owned=1>");
+    await expect(said).not.toContainText("grok:render");
+    expect(await said.locator("img").count()).toBe(0);
+    expect(await page.evaluate(() => [window.__owned, window.__opened])).toEqual([undefined, 0]);
+
+    const [create, first] = asked;
+    expect(create.url).toBe("https://otd.test/i/api/graphql/vvC5uy7pWWHXS2aDi1FZeA/CreateGrokConversation");
+    expect(create.headers).toMatchObject({ "x-csrf-token": "csrf123", "x-client-transaction-id": "tid:POST:/i/api/graphql/vvC5uy7pWWHXS2aDi1FZeA/CreateGrokConversation" });
+    expect(create.headers.authorization).toMatch(/^Bearer /);
+    expect(first.url).toBe("https://grok.otd.test/2/grok/add_response.json");
+    expect(first.headers).toMatchObject({ "content-type": "text/plain;charset=UTF-8", "x-client-transaction-id": "tid:POST:/2/grok/add_response.json" });
+    expect(first.body).toMatchObject({ conversationId: "555", systemPromptName: "", promptMetadata: { promptSource: "NATURAL", action: "INPUT" }, returnSearchResults: true });
+    expect(first.body).not.toHaveProperty("grokModelOptionId");
+    expect(first.body.responses).toEqual([{ sender: 1, promptSource: "", fileAttachments: [], message:
+        'Объясни этот пост\n\nA post on X by @alice (ALICE), 2026-12-22 10:30 UTC: https://x.com/alice/status/100\n"""\nCats & dogs https://example.com/cats\n"""\n[With a photo; described as: a chart]' }]);
+    await expect.poll(() => page.evaluate(() => window.__told.filter(e => e.kind === "grok").at(-1)?.text)).toMatch(/^answered by grok\.otd\.test, \d+ characters$/);
+});
+
+test("further questions go on in the same chat; a new chat or another tweet starts over", async ({ page }) => {
+    const asked = await open(page, { replies: [
+        [200, answer(word("Первый."))], [200, answer(word("Второй."))], [200, answer(word("Третий."))],
+    ] });
+    await ask(page, "700");
+    await expect(panel(page).locator(".otd-grok-answer")).toHaveText("Первый.");
+    // the quoted tweet goes with the one asked about
+    expect(chats(asked)[0].body.responses[0].message).toContain('The post quotes:\nA post on X by @alice (ALICE), 2026-12-22 10:30 UTC: https://x.com/alice/status/650\n"""\nthe quoted one\n"""');
+
+    await panel(page).locator("textarea").fill("а почему?");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-answer").nth(1)).toHaveText("Второй.");
+    expect(chats(asked)[1].body.conversationId).toBe("555");
+    expect(chats(asked)[1].body.responses.map(r => r.sender)).toEqual([1, 2, 1]);
+    expect(chats(asked)[1].body.responses[2].message).toBe("а почему?");
+    expect(asked.filter(a => a.url.endsWith("CreateGrokConversation"))).toHaveLength(1);
+
+    // the same tweet again: the chat as it was
+    await ask(page, "700");
+    expect(await panel(page).locator(".otd-grok-answer").count()).toBe(2);
+    await ask(page, "100");
+    await expect(panel(page).locator(".otd-grok-answer")).toHaveText(["Третий."]);
+    expect(chats(asked)[2].body.responses).toHaveLength(1);
+
+    await panel(page).locator(".otd-grok-new").click();
+    await expect(panel(page).locator(".otd-grok-answer")).toHaveCount(0);
+    await expect(panel(page).locator(".otd-grok-chip")).toHaveText(["Что сейчас обсуждают в X?", "Помоги написать пост"]);
+    await panel(page).locator(".otd-grok-close").click();
+    await expect(panel(page)).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.classList.contains("otd-grok-open"))).toBe(false);
+});
+
+test("\"Grok\" in the left menu opens an empty chat beside the columns, Esc closes it and the shortcuts stay out", async ({ page }) => {
+    const asked = await open(page, { replies: [[200, answer(word("Привет."))]] });
+    await page.evaluate(() => {
+        window.__keys = 0;
+        document.addEventListener("keydown", () => window.__keys++);
+    });
+    await page.click(".otd-grok-nav");
+    await expect(panel(page)).toBeVisible();
+    // the columns make room for it
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".app-content")).right)).toBe("400px");
+    await panel(page).locator("textarea").pressSequentially("nn привет");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-answer")).toHaveText("Привет.");
+    expect(chats(asked)[0].body.responses[0].message).toBe("nn привет");
+    expect(await page.evaluate(() => window.__keys)).toBe(0);
+    await panel(page).locator("textarea").press("Escape");
+    await expect(panel(page)).toBeHidden();
+});
+
+test("what X refuses is said in the panel and in the report: the limit, a missing chat, a wrong request", async ({ page }) => {
+    const asked = await open(page, { replies: [
+        [429, { errors: [{ code: 88, message: "Rate limit exceeded" }] }, { "x-rate-limit-reset": "1798000000" }],
+        // X says the request is wrong without a model: asked once more with one
+        [400, { errors: [{ message: "model required" }] }], [200, answer(word("С моделью."))],
+    ] });
+    await page.click(".otd-grok-nav");
+    await panel(page).locator("textarea").fill("раз");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-error")).toContainText("Лимит Grok на этом аккаунте исчерпан до");
+    await expect(panel(page).locator(".otd-grok-error a")).toHaveAttribute("href", "https://x.com/i/grok");
+    await panel(page).locator("textarea").fill("два");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-answer").nth(1)).toHaveText("С моделью.");
+    const bodies = chats(asked).map(a => a.body);
+    expect(bodies.map(b => b.grokModelOptionId)).toEqual([undefined, undefined, "grok-3"]);
+    // the unanswered question doesn't go on in the chat
+    expect(bodies[2].responses).toHaveLength(1);
+
+    const other = await page.context().newPage();
+    await open(other, { create: [404, { errors: [{ message: "query not found" }] }] });
+    await ask(other, "100");
+    await expect(panel(other).locator(".otd-grok-error")).toContainText("X не начал чат с Grok (HTTP 404)");
+    expect(await other.evaluate(() => window.__told.filter(e => e.kind === "grok").map(e => e.text))).toEqual(["no chat by the id it had: HTTP 404, query not found"]);
+    // nothing came of it: the same tweet's button asks again
+    await ask(other, "100");
+    await expect.poll(() => other.evaluate(() => window.__told.filter(e => e.kind === "grok").length)).toBe(2);
+    await expect(panel(other).locator(".otd-grok-question")).toHaveCount(1);
+});
+
+test("grok.x.com not there: asked on x.com itself; an answer in an unknown shape names its fields", async ({ page }) => {
+    const asked = await open(page, { replies: [[404, {}], [200, answer({ result: { answerText: "?", somethingNew: true } })]] });
+    await page.click(".otd-grok-nav");
+    await panel(page).locator(".otd-grok-chip").first().click();
+    await expect(panel(page).locator(".otd-grok-error")).toContainText("Grok ничего не ответил");
+    expect(chats(asked).map(a => a.url)).toEqual(["https://grok.otd.test/2/grok/add_response.json", "https://otd.test/i/api/2/grok/add_response.json"]);
+    expect(await page.evaluate(() => window.__told.filter(e => e.kind === "grok").at(-1).text)).toBe("no words from otd.test, the answer's fields: answerText, somethingNew; tags: none");
+});
+
+test("Stop ends the answer where it is", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+        const real = window.fetch;
+        window.fetch = (url, init) => {
+            if(!String(url).includes("add_response")) return real(url, init);
+            let push;
+            const body = new ReadableStream({ start: controller => {
+                push = text => controller.enqueue(new TextEncoder().encode(text));
+                init.signal.addEventListener("abort", () => controller.error(new DOMException("aborted", "AbortError")));
+                // one object in two chunks, the next not sent yet
+                push('{"result":{"message":"Нача');
+                setTimeout(() => push('ло, ","messageTag":"final"}}\n'), 50);
+            } });
+            return Promise.resolve(new Response(body, { status: 200 }));
+        };
+    });
+    await page.click(".otd-grok-nav");
+    await panel(page).locator("textarea").fill("долго");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-answer p")).toHaveText("Начало,");
+    await expect(panel(page).locator(".otd-grok-send")).toHaveText("Остановить");
+    await panel(page).locator(".otd-grok-send").click();
+    await expect(panel(page).locator(".otd-grok-note")).toHaveText("Остановлено");
+    await expect(panel(page).locator(".otd-grok-send")).toHaveText("Отправить");
+    expect(await panel(page).locator(".otd-grok-error").count()).toBe(0);
+});
+
+test("a connection lost mid-answer keeps what came and is in the report", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+        const real = window.fetch;
+        window.fetch = (url, init) => {
+            if(!String(url).includes("add_response")) return real(url, init);
+            const body = new ReadableStream({ start: controller => {
+                controller.enqueue(new TextEncoder().encode('{"result":{"message":"Половина","messageTag":"final"}}\n'));
+                setTimeout(() => controller.error(new TypeError("network error")), 50);
+            } });
+            return Promise.resolve(new Response(body, { status: 200 }));
+        };
+    });
+    await page.click(".otd-grok-nav");
+    await panel(page).locator("textarea").fill("обрыв");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-error")).toContainText("Нет связи с Grok");
+    await expect(panel(page).locator(".otd-grok-answer p")).toHaveText("Половина");
+    expect(await page.evaluate(() => window.__told.filter(e => e.kind === "grok").at(-1).text)).toBe("failed after 8 characters: network error");
+});
+
+test("OTDgrokChat=0: no buttons", async ({ page }) => {
+    await open(page, { storage: { OTDgrokChat: "0" } });
+    await page.waitForTimeout(100);
+    expect(await page.$$(".otd-grok-ask, .otd-grok-nav")).toHaveLength(0);
+});
