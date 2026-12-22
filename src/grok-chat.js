@@ -73,10 +73,12 @@
         throw failure(res.ok ? 0 : res.status, "no chat", { noChat: true });
     }
 
-    // add_response.json at grok.x.com, as x.com's app asks it, or on x.com itself when that isn't there; without a model
-    // X picks its own, and one is named only if X says the request is wrong without it
+    // add_response.json at grok.x.com, as x.com's app asked it, then at api.x.com, where the translation is
+    // (grok-translate.js), then on x.com itself: the next one when an address isn't there. Without a model X picks its
+    // own, and one is named only if X says the request is wrong without it
     const ENDPOINTS = [
         { host: `grok.${location.hostname}`, path: "/2/grok/add_response.json" },
+        { host: `api.${location.hostname}`, path: "/2/grok/add_response.json" },
         { host: location.hostname, path: "/i/api/2/grok/add_response.json" },
     ];
     const MODEL = "grok-3";
@@ -115,7 +117,8 @@
             } catch(e) {}
             report(`HTTP ${res.status} from ${at.host}${model ? ` with ${model}` : ""}${said ? `: ${said}` : ""}`);
             last = failure(res.status, said, { reset: Number(res.headers.get("x-rate-limit-reset")) || 0 });
-            if(res.status === 404) endpoint = (endpoint + 1) % ENDPOINTS.length;
+            // gone, or turned away before X's own code could say why
+            if(res.status === 404 || res.status === 410 || (res.status === 403 && !said)) endpoint = (endpoint + 1) % ENDPOINTS.length;
             else if(res.status === 400 && !model) model = MODEL;
             else break;
         }

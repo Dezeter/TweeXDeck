@@ -20,6 +20,8 @@ async function open(page, { storage, replies = [], create = [200, { data: { crea
     });
     const handler = route => {
         const request = route.request();
+        // TweetDeck's own requests to api.x.com aren't Grok's
+        if(!/grok/i.test(request.url())) return route.abort();
         const headers = cors(request);
         if(request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
         const url = new URL(request.url());
@@ -28,7 +30,7 @@ async function open(page, { storage, replies = [], create = [200, { data: { crea
         const [status, body, extra = {}] = replies.shift() || [500, ""];
         return route.fulfill({ status, headers: { ...headers, ...extra }, contentType: "application/json", body: typeof body === "string" ? body : JSON.stringify(body) });
     };
-    await openPage(page, { storage, routes: { "https://otd.test/": handler, "https://grok.otd.test/": handler } });
+    await openPage(page, { storage, routes: { "https://otd.test/": handler, "https://grok.otd.test/": handler, "https://api.otd.test/": handler } });
     await page.evaluate(() => {
         window.solveChallenge = async (path, method) => `tid:${method}:${path}`;
         document.cookie = "ct0=csrf123";
@@ -191,12 +193,13 @@ test("what X refuses is said in the panel and in the report: the limit, a missin
     await expect(panel(other).locator(".otd-grok-question")).toHaveCount(1);
 });
 
-test("grok.x.com not there: asked on x.com itself; an answer in an unknown shape names its fields", async ({ page }) => {
-    const asked = await open(page, { replies: [[404, {}], [200, answer({ result: { answerText: "?", somethingNew: true } })]] });
+test("an address not there: the next one is asked; an answer in an unknown shape names its fields", async ({ page }) => {
+    // grok.x.com turns the request away saying nothing, api.x.com doesn't have it
+    const asked = await open(page, { replies: [[403, "<html>Forbidden</html>"], [404, {}], [200, answer({ result: { answerText: "?", somethingNew: true } })]] });
     await page.click(".otd-grok-nav");
     await panel(page).locator(".otd-grok-chip").first().click();
     await expect(panel(page).locator(".otd-grok-error")).toContainText("Grok ничего не ответил");
-    expect(chats(asked).map(a => a.url)).toEqual(["https://grok.otd.test/2/grok/add_response.json", "https://otd.test/i/api/2/grok/add_response.json"]);
+    expect(chats(asked).map(a => a.url)).toEqual(["https://grok.otd.test/2/grok/add_response.json", "https://api.otd.test/2/grok/add_response.json", "https://otd.test/i/api/2/grok/add_response.json"]);
     expect(await page.evaluate(() => window.__told.filter(e => e.kind === "grok").at(-1).text)).toBe("no words from otd.test, the answer's fields: answerText, somethingNew; tags: none");
 });
 
