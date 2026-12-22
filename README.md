@@ -13,7 +13,7 @@ This is an independently developed fork of [OldTweetDeck by dimden](https://gith
 ## What's added
 
 - [Auto-translation](#grok-auto-translation) of tweets with Grok, to the language you choose
-- [A chat with Grok](#grok-chat) in a panel beside the columns: "Ask Grok" under any tweet explains it
+- [A chat with Grok](#grok-chat) in a panel beside the columns, with its history: "Ask Grok" under any tweet explains it
 - [X Articles](#x-articles) in columns and a reader for them, translated with Google Translate
 - [Smart cashtags](#smart-cashtags): "$Index" instead of a token's address in a tweet's text, and a card with its price and chart, as on x.com
 - [Grouped notifications](#grouped-notifications): likes, retweets and follows like on x.com
@@ -137,9 +137,13 @@ The language to translate to is the browser's unless you pick another in [Settin
 
 ## Grok chat
 
-"Ask Grok" under a tweet (the sparkle before "…") and "Grok" in the left menu open a panel on the right with X's Grok, as x.com has it. Asked from a tweet, it explains it at once: the tweet's text, author, date, link, what its pictures are described as and the tweet it quotes go with the first question. The answer appears as it's written, further questions go on in the same chat, and "New chat" or "Ask Grok" on another tweet starts over. Where the window is at least 1000 pixels wide, the columns make room for the panel.
+"Grok" in the left menu opens a panel on the right with X's Grok, as x.com has it; where the window is at least 1000 pixels wide, the columns make room for it.
 
-It's your X account's Grok, with its limits, and its chats are listed on x.com/i/grok too. X has no public API for it: TweeXDeck asks the same addresses x.com's web app does, so it can stop working when X changes them. What X says when it refuses is shown in the panel; the "Grok chat" line of the [report](#when-tweetdeck-doesnt-load) says more, without what was asked or answered.
+"Ask Grok" under a tweet (the sparkle before "…"), or **G** with the pointer over a tweet (or on the one selected with the arrows), asks about it. With the panel closed, a new chat explains it at once. With it open, the tweet goes into the box as a card, and you ask about it in your own words or take a suggestion ("Is this true?", "What's the context here?", "Suggest a reply to it"); Enter with nothing typed explains it. The tweet's text, author, date, link, what its pictures are described as and the tweet it quotes go with the question.
+
+The answer appears as it's written, with a button to stop it and one to copy it. The clock button shows the history: the chats started here and the ones from x.com, by day, with a search; pick one to read it and go on with it. The ones started here are kept in the browser (the latest 30).
+
+It's your X account's Grok, with its limits, and its chats are listed on x.com/i/grok too. X has no public API for it: TweeXDeck asks the same addresses x.com's web app does, so it can stop working when X changes them. What X says when it refuses is shown in the panel; the "Grok chat" and "Grok history" lines of the [report](#when-tweetdeck-doesnt-load) say more, without what was asked or answered.
 
 ## Replies in home columns
 
