@@ -12,7 +12,7 @@ test("switches read and write the same localStorage keys as before", async ({ pa
     });
     expect(result.before).toEqual([
         ["lightsOut", false], ["svgIcons", true], ["modernLook", true], ["grokTranslate", true], ["articlesTranslate", true], ["spacesTranslate", true], ["hideHomeReplies", true], ["sideNotifications", true], ["groupNotifications", true],
-        ["pauseOnHover", true], ["steadyColumns", true], ["fillGaps", true], ["selfThreads", true], ["threadsOldestFirst", true], ["skeletons", true], ["tabTitle", true], ["compactHeaders", true], ["loadAllReplies", true], ["instantReplies", true], ["grokChat", true], ["articles", true], ["smartCashtags", true],
+        ["pauseOnHover", true], ["steadyColumns", true], ["fillGaps", true], ["selfThreads", true], ["threadsOldestFirst", true], ["skeletons", true], ["calmRefresh", true], ["tabTitle", true], ["compactHeaders", true], ["loadAllReplies", true], ["instantReplies", true], ["grokChat", true], ["articles", true], ["smartCashtags", true],
         ["cleanLinks", true], ["absoluteTime", false], ["redraft", true], ["muteFromMenu", true], ["rowMuteBlock", false],
         ["inlineVideo", true], ["downloadMedia", true], ["copyMediaLinks", true], ["modernComposer", true], ["pasteImages", false],
         ["emojiPicker", true], ["gifPicker", true], ["typeahead", true], ["longPosts", true], ["accountAccess", true], ["blockServiceWorker", false], ["loadWatchdog", true],
