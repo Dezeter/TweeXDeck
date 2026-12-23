@@ -419,3 +419,18 @@ test("OTDgrokChat=0: no buttons", async ({ page }) => {
     await page.waitForTimeout(100);
     expect(await page.$$(".otd-grok-ask, .otd-grok-nav")).toHaveLength(0);
 });
+
+// grok-translate.js marks the texts it translates data-otd-grok: the chat took a click on one for "Ask Grok" and
+// swallowed it, so a translated tweet didn't open by its text
+test("a tweet's text the translation marked is the tweet's: a click opens it, G asks about the tweet", async ({ page }) => {
+    await open(page, { replies: [[200, answer(word("ок"), { result: { isSoftStop: true } })]] });
+    await page.evaluate(() => document.querySelectorAll(".js-tweet-text").forEach(text => { text.dataset.otdGrok = text.closest("article").dataset.key; }));
+    const text = page.locator('article[data-key="100"] .js-tweet-text');
+    await text.click({ position: { x: 5, y: 5 } });
+    expect(await page.evaluate(() => window.__opened)).toBe(1);
+    await expect(panel(page)).toHaveCount(0);
+    await text.hover();
+    await page.keyboard.press("KeyG");
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page).locator(".otd-grok-question")).toHaveText("Объясни этот пост");
+});

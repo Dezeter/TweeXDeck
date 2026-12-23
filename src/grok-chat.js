@@ -774,7 +774,7 @@
         TD.mustaches[name] = template.replace(piece, after ? `${piece} ${html}` : `${html} ${piece}`);
     }
     const button = detail => `<li class="${detail ? "tweet-detail-action-item" : "tweet-action-item pull-left margin-r--10"} otd-grok-ask">` +
-        `<a class="js-show-tip ${detail ? "tweet-detail-action" : "tweet-action"} position-rel" href="#" data-otd-grok title="${LABEL.askKey}">` +
+        `<a class="js-show-tip ${detail ? "tweet-detail-action" : "tweet-action"} position-rel" href="#" data-otd-ask-grok title="${LABEL.askKey}">` +
         `<i class="icon txt-center otd-grok-ask-icon">${ICON}</i><span class="is-vishidden">${LABEL.ask}</span></a></li>`;
     if(typeof window.TD?.mustaches?.["status/tweet_single_actions.mustache"] === "string") {
         addToTemplate("status/tweet_single_actions.mustache", '<li class="tweet-action-item position-rel pull-left margin-r--10"> <a class="tweet-action" href="#" rel="actionsMenu"', button(false));
@@ -783,7 +783,7 @@
         addToTemplate("status/tweet_detail_actions.mustache", '<ul class="tweet-detail-actions', "otd-grok-ask-row", true);
     }
     document.addEventListener("click", e => {
-        const ask = e.target.closest?.("[data-otd-grok]");
+        const ask = e.target.closest?.("[data-otd-ask-grok]");
         if(!ask) return;
         e.preventDefault();
         e.stopPropagation();
@@ -796,7 +796,7 @@
     document.addEventListener("keydown", e => {
         if(e.code !== "KeyG" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.defaultPrevented) return;
         if(e.target.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
-        const ask = document.querySelector("article:hover [data-otd-grok]") || document.querySelector(".is-selected-tweet [data-otd-grok]");
+        const ask = document.querySelector("article:hover [data-otd-ask-grok]") || document.querySelector(".is-selected-tweet [data-otd-ask-grok]");
         const post = ask && postOf(OTD.actionsChirp(ask));
         if(!post) return;
         // else the letter goes into the box that gets the focus
