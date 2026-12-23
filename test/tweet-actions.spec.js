@@ -158,6 +158,23 @@ test("\"Redraft\" changes nothing when it's cancelled or the media can't be had"
     expect((await log(page))[1][1]).toBe("Couldn't get the tweet's media, it wasn't deleted");
 });
 
+// X takes 20 photos and videos in a post, TweetDeck's box 4 photos or one video: it would turn all of them away
+test("\"Redraft\" keeps a tweet whose media the tweet box won't take", async ({ page }) => {
+    await openColumn(page);
+    for(const types of [["photo", "photo", "photo", "photo", "photo"], ["photo", "video"]]) {
+        await page.evaluate(types => {
+            const chirp = window.__chirps["600"];
+            const media = chirp.getMedia()[0];
+            chirp._media = types.map(type => Object.assign(Object.create(Object.getPrototypeOf(media)), media, { entity: { ...media.entity, type }, chooseVideoVariant: () => ({ url: "https://video.twimg.com/v.mp4" }) }));
+        }, types);
+        await menu(page, "600", "Redraft");
+        await expect.poll(() => page.evaluate(() => window.__log.length)).toBeGreaterThan(0);
+        await page.waitForTimeout(300);
+        // not asked, not deleted
+        expect(await log(page)).toEqual([["error", "Can't redraft: the tweet box takes up to 4 photos or one video, so the tweet wasn't deleted"]]);
+    }
+});
+
 test("\"Mute\" and \"Block\" under other people's tweets, when switched on", async ({ page }) => {
     await openColumn(page, { storage: { OTDrowMuteBlock: "1" } });
     const rows = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".js-chirp-container > article")].map(article =>

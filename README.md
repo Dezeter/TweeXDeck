@@ -100,6 +100,7 @@ The same settings are kept in `localStorage`, so they can also be changed from t
 | No "Show more" in columns | `OTDfillGaps` |
 | An author's threads without "Replying to @author", joined by a line | `OTDselfThreads` |
 | An author's threads in a column from the first tweet down | `OTDthreadsOldestFirst` |
+| Columns refreshing every 30 s at the most | `OTDcalmRefresh` |
 | Unread in the tab title | `OTDtabTitle` |
 | Short headers | `OTDcompactHeaders` |
 | Loading all replies | `OTDloadAllReplies` |
@@ -212,7 +213,9 @@ How a tweet's photos and videos show in a column is the column's own "Media prev
 
 - **Small** is a square beside the text, in a column wide enough for it (a tweet's text 300px wide: super wide and wider flex columns): an 80px square at the top right of the text, which goes round it and on under it at full width, the buttons under it as the tweet's last line. In a narrower column the text beside a square would be a few words a line, so the media are TweetDeck's own small preview under the text; the column changes over as it's widened or narrowed. A GIF that is a reply plays whole, as TweetDeck shows it. Of several photos the square has the first, with "+2" for the others, a video has a play button, a GIF a "GIF" badge, sensitive media an eye to show them. A quoted tweet after a text shorter than the square rises beside it, narrower, instead of leaving the space under the text empty; after a longer text, or when the square would hang over it by less than a line, it goes under the square at full width. Its own media are a smaller square in the quote, its text round it too. A link card with a large picture is X's small card in a column, its picture beside the title. A click opens TweetDeck's media window as before; a click on a video opens the tweet back to full width and plays it there.
   The option's picture shows the square. Notification columns are Small unless set otherwise, as TweetDeck has them.
-- **Hidden**, **Medium** and **Large** are TweetDeck's own. Settings → TweeXDeck → Media → "Photos in Medium and Large previews" sets their single photos: in TweetDeck's cropped strip, or **whole**, in their own proportions, a very tall one stopping at half the screen. Tweets with several images and videos keep TweetDeck's previews.
+- **Hidden**, **Medium** and **Large** are TweetDeck's own. Settings → TweeXDeck → Media → "Photos in Medium and Large previews" sets their single photos: in TweetDeck's cropped strip, or **whole**, in their own proportions, a very tall one stopping at half the screen. Tweets with two to four images and videos keep TweetDeck's previews.
+
+A post of photos and videos together shows all of them, where TweetDeck kept only the one kind. A post with more than four (X takes up to 20), which TweetDeck showed as an empty strip, is a row to scroll through, with arrows on it when the pointer is over it; a video or a GIF in it has a play mark, and a click on any of them opens TweetDeck's media window there.
 
 Before 5.20 the square was the default of that setting, in every column wide enough, whatever its preview size; pick Small in a column's options for it.
 
@@ -229,7 +232,7 @@ The "…" menu of a tweet with media has "Download media": photos are saved at t
 
 The "…" menu of a tweet has more, after [Better TweetDeck](https://github.com/eramdam/BetterTweetDeck):
 
-- **Redraft** on your own tweet deletes it and opens it in the tweet box as it was typed: the text with full links instead of t.co, its photos and videos attached again, the same quoted tweet, a reply to the same tweet. Correct it and send it again. Image descriptions aren't carried over, and a GIF comes back as a video.
+- **Redraft** on your own tweet deletes it and opens it in the tweet box as it was typed: the text with full links instead of t.co, its photos and videos attached again, the same quoted tweet, a reply to the same tweet. Correct it and send it again. Image descriptions aren't carried over, and a GIF comes back as a video. A tweet with more than four photos, or with a video among several, isn't redrafted: the tweet box wouldn't take them.
 - **Mute #hashtag** for each hashtag of the tweet and **Mute tweets from "Twitter for iPhone"** for the app it was sent from, next to "Mute @user". They go to TweetDeck's own Settings → Mute, where they can be removed.
 
 Under other people's tweets there can be **Mute** and **Block** buttons, next to reply, retweet and like. Both ask before doing it. They're off by default; switch them on in [Settings](#settings).
@@ -255,6 +258,8 @@ A column scrolled down doesn't jump either when TweetDeck adds or drops tweets a
 There's no "Show more" in a column either. TweetDeck put one where what it loaded didn't reach the tweets it had, to click for the rest; through X's GraphQL it often hid nothing. Now the rest loads by itself, at once, in its place, and the tweet you're reading stays where it is. A column that wakes up after a long sleep doesn't load hundreds of pages to fill the hole: after five pages in a row it lets the rest go, as it does a page X doesn't answer.
 
 A thread, where the author replies to themselves, looks the way TweetDeck showed it before X stopped marking such tweets: no "Replying to @author" over its tweets, and "Show this thread" under their text, over the buttons. Tweets of a thread right next to each other in a column are joined by a line between the avatars and read from the first one down, the way they were written, in the place the newest of them has in the column; switched off, they stay newest on top like the rest of the column.
+
+A column asks X for what's new every 30 seconds at the most. TweetDeck spent nearly all of X's rate limit, a home column every 4 seconds, and after hours of that X may ask you again and again to confirm you're a person; X doesn't say what it counts, so fewer requests make that less likely rather than rule it out. Settings → TweeXDeck → Columns → "Calm column refresh" off brings TweetDeck's pace back.
 
 The tab title shows what's unread: "(3) TweetDeck" for three unread direct messages, "(*) TweetDeck" when a column has new tweets.
 

@@ -51,6 +51,8 @@
             label: { ru: "Треды автора в колонке по порядку: первый твит сверху", en: "Author's threads in a column in order: the first tweet on top" } },
         { key: "skeletons", storage: "OTDskeletons", section: "columns",
             label: { ru: "Загрузка и пустые колонки: заготовки твитов вместо «Loading…», понятный текст и кнопка, если пусто или X не ответил", en: "Loading and empty columns: tweet shapes instead of \"Loading…\", a plain message and a button when it's empty or X didn't answer" } },
+        { key: "calmRefresh", storage: "OTDcalmRefresh", section: "columns",
+            label: { ru: "Спокойное обновление колонок: не чаще раза в 30 секунд вместо каждых 4, чтобы X реже просил подтвердить, что вы человек", en: "Calm column refresh: every 30 seconds at the most instead of every 4, so that X asks less often whether you're a person" } },
         { key: "tabTitle", storage: "OTDtabTitle", section: "columns",
             label: { ru: "Непрочитанное в заголовке вкладки: «(3) TweetDeck»", en: "Unread in the tab title: \"(3) TweetDeck\"" } },
         { key: "compactHeaders", storage: "OTDcompactHeaders", section: "columns",
