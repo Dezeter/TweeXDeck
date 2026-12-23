@@ -146,7 +146,7 @@ The language to translate to is the browser's unless you pick another in [Settin
 
 "Ask Grok" under a tweet (the sparkle before "…"), or **G** with the pointer over a tweet (or on the one selected with the arrows), asks about it. With the panel closed, a new chat explains it at once. With it open, the tweet goes into the box as a card, and you ask about it in your own words or take a suggestion ("Is this true?", "What's the context here?", "Suggest a reply to it"); Enter with nothing typed explains it. The tweet's text, author, date, link, what its pictures are described as and the tweet it quotes go with the question.
 
-The answer appears as it's written, with a button to stop it and one to copy it. The clock button shows the history: the chats started here and the ones from x.com, by day, with a search; pick one to read it and go on with it. The ones started here are kept in the browser (the latest 30).
+The answer appears as it's written, with a button to stop it and one to copy it. A list by the send button picks the model, "Grok 4" or "Grok 3", or leaves it to X ("Auto"); the choice is remembered. The clock button shows the history: the chats started here and the ones from x.com, by day, with a search; pick one to read it and go on with it. The ones started here are kept in the browser (the latest 30).
 
 It's your X account's Grok, with its limits, and its chats are listed on x.com/i/grok too. X has no public API for it: TweeXDeck asks the same addresses x.com's web app does, so it can stop working when X changes them. What X says when it refuses is shown in the panel; the "Grok chat" and "Grok history" lines of the [report](#when-tweetdeck-doesnt-load) say more, without what was asked or answered.
 

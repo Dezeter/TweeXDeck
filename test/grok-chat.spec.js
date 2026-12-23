@@ -419,3 +419,45 @@ test("OTDgrokChat=0: no buttons", async ({ page }) => {
     await page.waitForTimeout(100);
     expect(await page.$$(".otd-grok-ask, .otd-grok-nav")).toHaveLength(0);
 });
+
+// grok-translate.js marks the texts it translates data-otd-grok: the chat took a click on one for "Ask Grok" and
+// swallowed it, so a translated tweet didn't open by its text
+test("a tweet's text the translation marked is the tweet's: a click opens it, G asks about the tweet", async ({ page }) => {
+    await open(page, { replies: [[200, answer(word("ок"), { result: { isSoftStop: true } })]] });
+    await page.evaluate(() => document.querySelectorAll(".js-tweet-text").forEach(text => { text.dataset.otdGrok = text.closest("article").dataset.key; }));
+    const text = page.locator('article[data-key="100"] .js-tweet-text');
+    await text.click({ position: { x: 5, y: 5 } });
+    expect(await page.evaluate(() => window.__opened)).toBe(1);
+    await expect(panel(page)).toHaveCount(0);
+    await text.hover();
+    await page.keyboard.press("KeyG");
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page).locator(".otd-grok-question")).toHaveText("Объясни этот пост");
+});
+
+test("the model picked in the box goes with the question and is kept; Auto names none", async ({ page }) => {
+    const asked = await open(page, { replies: [
+        [200, answer(word("раз"), { result: { isSoftStop: true } })],
+        [200, answer(word("два"), { result: { isSoftStop: true } })],
+        // a model X doesn't know it answers with nothing
+        [200, ""],
+    ] });
+    await ask(page, "100");
+    const said = panel(page).locator(".otd-grok-answer");
+    await expect(said).toHaveText("раз");
+    const picker = panel(page).locator(".otd-grok-model");
+    await expect(picker).toHaveValue("");
+    await expect(picker.locator("option")).toHaveText(["Авто", "Grok 4", "Grok 3"]);
+
+    await picker.selectOption("grok-4");
+    await panel(page).locator("textarea").fill("ещё");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(said.nth(1)).toHaveText("два");
+    expect(await page.evaluate(() => localStorage.OTDgrokModel)).toBe("grok-4");
+
+    await picker.selectOption("grok-3");
+    await panel(page).locator("textarea").fill("и ещё");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-turn").nth(2)).toContainText("Grok 3 ничего не ответил, выберите другую модель");
+    expect(chats(asked).map(a => a.body.grokModelOptionId)).toEqual([undefined, "grok-4", "grok-3"]);
+});
