@@ -19,7 +19,8 @@ async function openDeck(page, { storage, notifications = true, scripts = [] } = 
         window.__column = (key, type, title, icon, tweets) => column(key, type, title, icon, tweets);
         window.__tweet = tweet;
         window.__home = column("home", "column-type-home", "Home", "icon-home", [tweet("1", "Alice", "Первый твит в ленте", 0), tweet("2", "Bob", "Второй твит", 1)]);
-        window.__mine = () => column("n1", "column-type-interactions", "Notifications", "icon-notifications", [tweet("101", "Carol", "@me отличная работа!", 2), tweet("102", "Dave", "@me а когда релиз?", 3)]);
+        // as TweetDeck draws its notifications column: no class of its own, the header's icon says what it is
+        window.__mine = () => column("n1", "", "Notifications", "icon-notifications", [tweet("101", "Carol", "@me отличная работа!", 2), tweet("102", "Dave", "@me а когда релиз?", 3)]);
         document.body.innerHTML = `<div class="application js-app">${TD.ui.template.render("topbar/app_header", {})}<div class="js-app-content app-content"><div class="js-app-columns-container app-columns-container scroll-h" id="container"><div class="js-app-columns app-columns">${window.__home}${notifications ? window.__mine() : ""}</div></div></div></div>`;
         // the columns' list in the left menu, as TweetDeck draws it
         const item = (key, title, icon) => `<li class="js-column-nav-menu-item column-nav-item" data-column="${key}"><a class="column-nav-link link-clean cf padding-h--16" data-column="${key}"><div class="obj-left"><i class="icon ${icon} icon-medium"></i></div><div class="nbfc hide-condensed">${title}</div></a></li>`;
@@ -57,6 +58,8 @@ test("the button takes the column out of the row and slides it out over the othe
     await bell(page).click();
     await expect(column(page)).toBeVisible();
     await expect(bell(page)).toHaveAttribute("aria-expanded", "true");
+    // the one there is, not another
+    expect(await page.evaluate(() => window.__made)).toEqual([]);
     // at the left menu's side, the whole height, over the first column, which keeps its place
     await expect.poll(() => box(column(page))).toEqual([200, 0, 380, 700]);
     expect((await box(page.locator('.column[data-column="home"]')))[0]).toBeLessThan(220);
@@ -155,11 +158,41 @@ test("no notifications column yet: TweetDeck's own is added, on the side", async
     await expect.poll(() => box(column(page))).toEqual([200, 0, 380, 700]);
 });
 
+// the column isn't drawn in the same moment it's asked for
+test("asked for again before it's drawn: not made twice, and opens as it's drawn", async ({ page }) => {
+    await openDeck(page, { notifications: false });
+    await page.evaluate(() => {
+        TD.controller.columnManager.addColumnToUI = () => setTimeout(() => document.querySelector(".js-app-columns").insertAdjacentHTML("beforeend", window.__mine()), 500);
+    });
+    await bell(page).click();
+    await bell(page).click();
+    await expect.poll(() => box(column(page))).toEqual([200, 0, 380, 700]);
+    expect(await page.evaluate(() => window.__made.length)).toBe(1);
+    // there now: the button closes and opens it, and makes no other
+    await bell(page).click();
+    await expect(column(page)).toBeHidden();
+    await bell(page).click();
+    await expect(column(page)).toBeVisible();
+    expect(await page.evaluate(() => window.__made.length)).toBe(1);
+});
+
+// what the columns here are made after: TweetDeck's own code, not what its names suggest
+test("TweetDeck's notifications column has no type class, only its icon", async ({ page }) => {
+    await openPage(page);
+    await addTweetDeck(page);
+    await addAccount(page);
+    expect(await page.evaluate(() => {
+        const utils = Object.values(window.__require.c).map(m => m.exports?.default || m.exports).find(e => e?.getColumnClassByColumn);
+        const column = TD.controller.columnManager.makeColumnFor({ type: "interactions", service: "twitter", accountKey: "twitter:1" });
+        return [utils.getColumnClassByColumn(column) ?? "", utils.getColumnIconClassByColumn(column)];
+    })).toEqual(["", "icon-notifications"]);
+});
+
 test("OTDsideNotifications=0: no button, the column as it was", async ({ page }) => {
     await openPage(page, { storage: { OTDsideNotifications: "0", OTDnotifDock: "1" } });
     await addTweetDeck(page, { css: true });
     await page.evaluate(() => {
-        document.body.innerHTML = `<div class="application">${TD.ui.template.render("topbar/app_header", {})}<div class="app-content"><div class="app-columns"><section class="js-column column column-type-interactions" data-column="n1">x</section></div></div></div>`;
+        document.body.innerHTML = `<div class="application">${TD.ui.template.render("topbar/app_header", {})}<div class="app-content"><div class="app-columns"><section class="js-column column" data-column="n1"><header class="column-header"><i class="column-type-icon icon icon-notifications"></i></header></section></div></div></div>`;
     });
     await addScripts(page, "src/otd-common.js", "src/side-notifications.js");
     await page.waitForTimeout(200);

@@ -14,12 +14,16 @@
     // "1" while the notifications are on the side; the tweets already seen there, by column
     const DOCK = "OTDnotifDock";
     const SEEN = "OTDnotifSeen";
-    const COLUMN = ".js-app-columns > .js-column.column-type-interactions";
+    // TweetDeck gives its notifications column no class of its own: it makes it as an "other" column, whose class
+    // is empty, and only the header's icon, read from the column's feed, says what it is
+    const ICON = ".column-header .column-type-icon.icon-notifications";
     const KEPT = 60;
 
     const docked = () => localStorage[DOCK] === "1";
-    const columns = () => [...document.querySelectorAll(COLUMN)];
+    const columns = () => [...document.querySelectorAll(".js-app-columns > .js-column")].filter(column => column.querySelector(ICON));
     let open = false;
+    // when one was asked to be made: opened as TweetDeck has drawn it, and not made twice meanwhile
+    let wanted = 0;
 
     let seen = {};
     try {
@@ -48,16 +52,20 @@
             const account = TD.storage.accountController.getPreferredAccount("twitter");
             const column = TD.controller.columnManager.makeColumnFor({ type: "interactions", service: "twitter", accountKey: account.getKey() });
             TD.controller.columnManager.addColumnToUI(column);
+            return true;
         } catch(e) {
             console.error("[otd] no notifications column:", e);
+            return false;
         }
-        return columns().length > 0;
     }
 
     function toggle() {
         if(!columns().length) {
+            if(Date.now() - wanted < 5000) return;
             localStorage[DOCK] = "1";
             if(!add()) return;
+            wanted = Date.now();
+            return sync();
         }
         if(!docked()) setDocked(true);
         else sync();
@@ -151,6 +159,10 @@
         const hidden = new Set(on ? list.map(column => column.dataset.column) : []);
         for(const item of document.querySelectorAll(".js-column-nav-list li[data-column]")) item.classList.toggle("otd-docked-nav", hidden.has(item.dataset.column));
         addNav();
+        if(wanted && on && list.length) {
+            wanted = 0;
+            setOpen(true);
+        }
         count();
     }
 
@@ -169,6 +181,8 @@
         return all.find(column => column.dataset.column === data.columnKey);
     }
     $?.(document).on("uiColumnFocus uiColumnsScrollColumnToCenter", (e, data) => {
+        // one just made may not have been moved to the side yet
+        if(docked()) sync();
         const column = columnOf(data);
         if(!column) return;
         if(!column.classList.contains("otd-docked")) return setOpen(false);
