@@ -16,6 +16,7 @@
             mute: "Игнорировать", muteSource: "Игнорировать твиты из", muted: value => `Твиты с «${value}» скрыты`, mutedAlready: value => `«${value}» уже в списке игнорируемого`,
             redraft: "Переписать", redraftConfirm: "Твит будет удалён, а его текст и медиа откроются в окне твита, чтобы исправить и отправить заново. Продолжить?",
             redraftFailed: "Не получилось забрать медиа твита, он не удалён",
+            redraftMedia: "Переписать не получится: в окно твита помещается до 4 фото или одно видео, так что твит не удалён",
             block: "Заблокировать", muteUser: name => `Игнорировать @${name}?`, blockUser: name => `Заблокировать @${name}?`,
         },
         en: {
@@ -23,6 +24,7 @@
             mute: "Mute", muteSource: "Mute tweets from", muted: value => `Tweets with "${value}" are muted`, mutedAlready: value => `"${value}" is already muted`,
             redraft: "Redraft", redraftConfirm: "The tweet will be deleted and its text and media will open in the tweet box, to be corrected and sent again. Go on?",
             redraftFailed: "Couldn't get the tweet's media, it wasn't deleted",
+            redraftMedia: "Can't redraft: the tweet box takes up to 4 photos or one video, so the tweet wasn't deleted",
             block: "Block", muteUser: name => `Mute @${name}?`, blockUser: name => `Block @${name}?`,
         },
     });
@@ -104,10 +106,13 @@
     const MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", mp4: "video/mp4" };
 
     async function redraft(chirp) {
+        const own = OTD.mediaFiles(chirp);
+        // what TweetDeck's box would turn away, all of it: the tweet would be gone and its media with it
+        if(own.length > 4 || (own.length > 1 && own.some(media => media.type !== "photo"))) return OTD.notify(LABEL.redraftMedia, true);
         if(!confirm(LABEL.redraftConfirm)) return;
         let files;
         try {
-            files = await Promise.all(OTD.mediaFiles(chirp).map(async (media, i) => {
+            files = await Promise.all(own.map(async (media, i) => {
                 const res = await fetch(media.url);
                 if(!res.ok) throw new Error(`${media.url}: HTTP ${res.status}`);
                 const blob = await res.blob();
