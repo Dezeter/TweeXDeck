@@ -182,11 +182,14 @@ test("with the panel open a tweet goes into the box, to ask about in one's own w
     await expect(panel(page).locator(".otd-grok-turn").nth(1).locator(".otd-grok-mine .otd-grok-card")).toHaveAttribute("href", "https://x.com/alice/status/100");
     await expect(panel(page).locator(".otd-grok-turn").nth(1).locator(".otd-grok-question")).toHaveText("что за график?");
 
-    // Enter with a tweet and nothing typed: explain it
+    // Enter with a tweet and nothing typed: the tweet alone, no words added
     await ask(page, "700");
     await panel(page).locator("textarea").press("Enter");
     await expect(panel(page).locator(".otd-grok-answer").nth(2)).toHaveText("Три.");
-    await expect(panel(page).locator(".otd-grok-question").nth(2)).toHaveText("Объясни этот пост");
+    expect(chats(asked)[2].body.responses.at(-1).message).toMatch(/^A post on X by @bob \(BOB\)[^]*\n\nThe post quotes:\nA post on X by @alice/);
+    const sent = panel(page).locator(".otd-grok-turn").nth(2);
+    await expect(sent.locator(".otd-grok-mine .otd-grok-card-handle")).toHaveText("@bob");
+    await expect(sent.locator(".otd-grok-question")).toHaveCount(0);
 });
 
 test("G asks about the tweet under the pointer or the selected one, not while typing", async ({ page }) => {
@@ -228,6 +231,9 @@ test("the history: chats started here and x.com's, searched, opened and gone on 
             { sender_type: "User", message: "а главное?" },
             { sender_type: "Agent", message: "**Вари** долго." },
             { sender_type: "User", message: 'Объясни этот пост\n\nA post on X by @chef (Chef), 2026-12-19 09:00 UTC: https://x.com/chef/status/5\n"""\nБорщ!\n"""' },
+            // sent alone, with nothing asked
+            { sender_type: "Agent", message: "Понял." },
+            { sender_type: "User", message: 'A post on X by @chef (Chef), 2026-12-19 08:00 UTC: https://x.com/chef/status/4\n"""\nЩи!\n"""' },
         ] } } }] },
     });
     await ask(page, "100");
@@ -255,8 +261,8 @@ test("the history: chats started here and x.com's, searched, opened and gone on 
     await panel(page).locator(".otd-grok-past").click();
     await panel(page).locator(".otd-grok-item", { hasText: "Рецепт борща" }).click();
     await expect(panel(page).locator(".otd-grok-question")).toHaveText(["Объясни этот пост", "а главное?"]);
-    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Вари долго.", "Свёкла."]);
-    await expect(panel(page).locator(".otd-grok-mine .otd-grok-card-text")).toHaveText("Борщ!");
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Понял.", "Вари долго.", "Свёкла."]);
+    await expect(panel(page).locator(".otd-grok-mine .otd-grok-card-text")).toHaveText(["Щи!", "Борщ!"]);
     const items = asked.find(a => a.url.includes("ItemsByRestId"));
     expect(items.url).toContain("https://otd.test/i/api/graphql/LXb-pfaedDsQKHE_rCJhcQ/GrokConversationItemsByRestId?variables=");
     expect(new URL(items.url).searchParams.get("features")).toContain('"articles_preview_enabled":true');
@@ -265,11 +271,12 @@ test("the history: chats started here and x.com's, searched, opened and gone on 
     // gone on with, in that chat
     await panel(page).locator("textarea").fill("спасибо");
     await panel(page).locator("textarea").press("Enter");
-    await expect(panel(page).locator(".otd-grok-words").nth(2)).toHaveText("Дальше.");
+    await expect(panel(page).locator(".otd-grok-words").nth(3)).toHaveText("Дальше.");
     const next = chats(asked)[1].body;
     expect(next.conversationId).toBe("900");
-    expect(next.responses.map(r => r.sender)).toEqual([1, 2, 1, 2, 1]);
-    expect(next.responses[1].message).toBe("**Вари** долго.");
+    expect(next.responses.map(r => r.sender)).toEqual([1, 2, 1, 2, 1, 2, 1]);
+    expect(next.responses[0].message).toMatch(/^A post on X by @chef/);
+    expect(next.responses[3].message).toBe("**Вари** долго.");
 
     // kept over a reload
     const again = await page.context().newPage();

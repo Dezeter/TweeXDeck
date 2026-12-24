@@ -11,7 +11,7 @@
     const LABEL = OTD.label({
         ru: {
             ask: "Спросить Grok", askKey: "Спросить Grok (G)", title: "Grok", fresh: "Новый чат", past: "История чатов", site: "Открыть на x.com",
-            close: "Закрыть", send: "Отправить", stop: "Остановить", placeholder: "Спросите что угодно…", withPost: "Спросите про этот пост…",
+            close: "Закрыть", send: "Отправить", stop: "Остановить", placeholder: "Спросите что угодно…", withPost: "Вопрос (необязательно)…",
             thinking: "Grok думает…", drop: "Убрать пост", hello: "Чем помочь?", hint: "Наведите на твит и нажмите G, чтобы спросить про него",
             explain: "Объясни этот пост", check: "Проверь, правда ли это", context: "Какой тут контекст?", reply: "Предложи ответ на пост",
             trending: "Что сейчас обсуждают в X?", write: "Помоги написать пост", stopped: "Остановлено", copy: "Копировать", copied: "Скопировано",
@@ -26,7 +26,7 @@
         },
         en: {
             ask: "Ask Grok", askKey: "Ask Grok (G)", title: "Grok", fresh: "New chat", past: "Chat history", site: "Open on x.com",
-            close: "Close", send: "Send", stop: "Stop", placeholder: "Ask anything…", withPost: "Ask about this post…",
+            close: "Close", send: "Send", stop: "Stop", placeholder: "Ask anything…", withPost: "Question (optional)…",
             thinking: "Grok is thinking…", drop: "Remove the post", hello: "How can I help?", hint: "Point at a tweet and press G to ask about it",
             explain: "Explain this post", check: "Is this true?", context: "What's the context here?", reply: "Suggest a reply to it",
             trending: "What's being talked about on X?", write: "Help me write a post", stopped: "Stopped", copy: "Copy", copied: "Copied",
@@ -414,8 +414,9 @@
             if(running) return running.abort();
             // what's typed stays while the chat can't take it
             if(chat.loading || chat.failed) return;
-            const question = ui.input.value.trim() || (attached ? LABEL.explain : "");
-            if(!question) return;
+            // a tweet goes by itself when nothing is typed, for a chat that knows what to do with one
+            const question = ui.input.value.trim();
+            if(!question && !attached) return;
             ui.input.value = "";
             send(question);
         });
@@ -625,7 +626,7 @@
     // a new question, with the tweet in the box
     function send(question) {
         if(running || chat.loading || chat.failed) return;
-        const turn = { question, message: attached ? `${question}\n\n${attached.block}` : question, post: attached?.card || null, answer: "" };
+        const turn = { question, message: attached ? [question, attached.block].filter(Boolean).join("\n\n") : question, post: attached?.card || null, answer: "" };
         attached = null;
         // a question nothing came of goes when the next is asked
         chat.turns = chat.turns.filter(t => t.answer);

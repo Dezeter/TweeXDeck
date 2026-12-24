@@ -95,9 +95,9 @@
     }
 
     // what grok-chat.js sent about a tweet, back into the question and the tweet's card
-    const POSTED = /^([\s\S]*?)\n\nA post on X by @(\w+) \((.*)\)(?:, [\d: -]+ UTC)?: (https?:\/\/\S+)\n"""\n([\s\S]*?)\n?"""/;
+    const POSTED = /^(?:([\s\S]*?)\n\n)?A post on X by @(\w+) \((.*)\)(?:, [\d: -]+ UTC)?: (https?:\/\/\S+)\n"""\n([\s\S]*?)\n?"""/;
     function asked(message) {
-        const [, question, screenName, name, url, text] = message.match(POSTED) || [];
+        const [, question = "", screenName, name, url, text] = message.match(POSTED) || [];
         return screenName
             ? { question, message, post: { screenName, name, url, text, avatar: "", image: "" }, answer: "" }
             : { question: message, message, post: null, answer: "" };
