@@ -8,6 +8,10 @@
     const MAX_PER_MIN = 20;   // soft cap, X's rate limit is shared with the rest of the session
     const DWELL_MS = 700;     // a tweet is translated only if it stayed on screen this long
     const MAX_FAILS = 3;
+    // X refusing this many in a row isn't about one tweet: nothing is asked for a while, twice as long each next time.
+    // Asking on and on of what's refused is what a script does, and X may then check that a person uses the account
+    const REFUSALS = 3;
+    const REFUSED_MS = 15 * 60000, REFUSED_MAX_MS = 2 * 60 * 60000;
     const CACHE_MAX = 1000;   // lives in the same localStorage as OTD state, so keep it small
     const CACHE_DAYS = 7;
 
@@ -64,6 +68,11 @@
 
     let pauseUntil = 0;
     let backoffMs = 60000;
+    let refusals = 0, refusedMs = REFUSED_MS;
+    // for the diagnostics
+    const told = { asked: 0, refused: 0, status: 0 };
+    const report = () => document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "grok-translation",
+        text: `${told.asked} asked, ${told.refused} refused${told.status ? `, the last with HTTP ${told.status}` : ""}` }) }));
     const fails = new Map();
     const queue = [];
     let stamps = [];
@@ -410,10 +419,24 @@
                 if(!onScreen(unit.host)) { release(unit); continue; }
 
                 try {
-                    if(!cache.has(unit.id)) stamps.push(Date.now());
+                    const asking = !cache.has(unit.id);
+                    if(asking) {
+                        stamps.push(Date.now());
+                        told.asked++;
+                    }
                     render(unit, await translate(unit.id));
                     backoffMs = 60000;
+                    if(asking) {
+                        refusals = 0;
+                        refusedMs = REFUSED_MS;
+                        report();
+                    }
                 } catch(e) {
+                    if(e.status) {
+                        told.refused++;
+                        told.status = e.status;
+                    }
+                    report();
                     if(e.status === 429) {
                         // keep hammering and X extends the block for the whole session, wait for the reset
                         pauseUntil = e.reset ? e.reset * 1000 + 2000 : Date.now() + backoffMs;
@@ -426,6 +449,13 @@
                     fails.set(unit.id, n);
                     if(n < MAX_FAILS) release(unit);
                     console.warn("[grok-tr]", unit.id, e.message);
+                    if(e.status && ++refusals >= REFUSALS) {
+                        pauseUntil = Date.now() + refusedMs;
+                        refusedMs = Math.min(refusedMs * 2, REFUSED_MAX_MS);
+                        // one more refusal after the pause is enough to wait again
+                        refusals = REFUSALS - 1;
+                        console.warn(`[grok-tr] X refuses to translate, nothing asked until ${new Date(pauseUntil).toLocaleTimeString()}`);
+                    }
                 }
                 await sleep(DELAY_MS);
             }

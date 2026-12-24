@@ -140,7 +140,7 @@
     let metaPolicy = false;
     let answered = 0;
     let solver = null;
-    let theme = "", typeahead = "", accountAccess = "", upload = "", grok = "", grokHistory = "";
+    let theme = "", typeahead = "", accountAccess = "", upload = "", grok = "", grokHistory = "", grokTranslation = "";
     // the columns' requests for their new tweets, by kind of column (home, list, user): how many, the last one,
     // the last one that brought tweets, and how many went without a top cursor
     const polls = new Map();
@@ -170,6 +170,7 @@
         else if(entry.kind === "account-access") accountAccess = `${String(entry.text || "").slice(0, 120)} at ${seconds(Date.now())}`;
         else if(entry.kind === "typeahead") typeahead = `${String(entry.text || "").slice(0, 160)} at ${seconds(Date.now())}`;
         else if(entry.kind === "grok") grok = `${String(entry.text || "").slice(0, 200)} at ${seconds(Date.now())}`;
+        else if(entry.kind === "grok-translation") grokTranslation = `${String(entry.text || "").slice(0, 200)} at ${seconds(Date.now())}`;
         else if(entry.kind === "grok-history") grokHistory = `${String(entry.text || "").slice(0, 200)} at ${seconds(Date.now())}`;
         else if(entry.kind === "upload") upload = `${String(entry.text || "").slice(0, 200)} at ${seconds(Date.now())}`;
         else if(entry.kind === "spaces-player") spacesPlayer = { state: String(entry.state || ""), error: String(entry.error || "").slice(0, 80), at: Date.now(),
@@ -438,6 +439,7 @@
             `Dark theme: ${theme || "no news"}`,
             `@name and #hashtag suggestions: ${typeahead || "none asked"}`,
             `Video upload: ${upload || "none"}`,
+            `Grok translation: ${grokTranslation || "not asked"}`,
             `Grok chat: ${grok || "not asked"}`,
             `Grok history: ${grokHistory || "not opened"}`,
             `Extension files not loaded: ${files.join(", ") || "none"}`,
