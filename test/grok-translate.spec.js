@@ -16,8 +16,10 @@ const RESPONSES = {
 
 // test/fixtures/columns.html: TweetDeck-like columns with English, Russian and Japanese tweets, quotes,
 // a detail view, a composer quote and a DM. Grok's fetch and the solver are stubbed.
-async function open(page, { responses = RESPONSES, rateLimitFirst = false, storage, prepare } = {}) {
-    await page.addInitScript(({ responses, rateLimitFirst }) => {
+async function open(page, { responses = RESPONSES, rateLimitFirst = false, refuse = 0, storage, prepare } = {}) {
+    await page.addInitScript(({ responses, rateLimitFirst, refuse }) => {
+        window.__told = [];
+        document.addEventListener("otd-diagnostic", e => window.__told.push(JSON.parse(e.detail)));
         window.__calls = [];
         window.__articleClicks = 0;
         document.cookie = "ct0=csrf123";
@@ -29,9 +31,10 @@ async function open(page, { responses = RESPONSES, rateLimitFirst = false, stora
             if(rateLimitFirst && window.__calls.length === 1) {
                 return new Response('{"errors":[{"code":88}]}', { status: 200, headers: { "x-rate-limit-reset": String(Math.floor(Date.now() / 1000) + 1) } });
             }
+            if(refuse) return new Response("{}", { status: refuse });
             return new Response(responses[body.id] || "", { status: 200 });
         };
-    }, { responses, rateLimitFirst });
+    }, { responses, rateLimitFirst, refuse });
     await openPage(page, { html: "test/fixtures/columns.html", storage });
     await page.evaluate(() => document.querySelectorAll("article").forEach(a => a.addEventListener("click", () => window.__articleClicks++)));
     if(prepare) await page.evaluate(prepare);
@@ -235,6 +238,15 @@ test("a rate limit pauses until the reset and retries the same tweet", async ({ 
     const [first, second] = await calls(page);
     expect(second.body.id).toBe(first.body.id);
     expect(second.t - first.t).toBeGreaterThanOrEqual(2000);
+});
+
+test("three refusals in a row and nothing more is asked for a while", async ({ page }) => {
+    await open(page, { refuse: 403 });
+    await expect.poll(async () => (await calls(page)).length, { timeout: 15000 }).toBe(3);
+    await page.waitForTimeout(3000);
+    expect(await calls(page)).toHaveLength(3);
+    expect(await page.evaluate(() => window.__told.at(-1))).toEqual({ kind: "grok-translation", text: "3 asked, 3 refused, the last with HTTP 403" });
+    await expect(page.locator(".otd-grok-tr")).toHaveCount(0);
 });
 
 test.describe("in English", () => {
