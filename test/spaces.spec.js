@@ -425,9 +425,9 @@ test("Listen plays a live Space right in TweetDeck: its stream from live_video_s
     expect(asked.filter(a => a.path.startsWith("/i/api/1.1/live_video_stream/"))).toEqual([{ path: "/i/api/1.1/live_video_stream/status/28_1LiveAAAAAAAA", query: "?client=web&use_syndication_guest_id=false&cookie_set_host=otd.test", actAs: null }]);
     expect(asked.filter(a => a.path.startsWith("/ext/")).map(a => a.path)).toEqual(["/ext/files/hls/hls.light.min.js"]);
     expect(asked.some(a => a.path === "/stream/init.mp4") && asked.some(a => a.path === "/stream/s0.m4s")).toBe(true);
-    // its card's button pauses it
-    await expect(listenButton(page, "1LiveAAAAAAAA")).toHaveText("Пауза");
-    await listenButton(page, "1LiveAAAAAAAA").click();
+    // the one playing isn't shown again under the player; the player's button pauses it
+    await expect(page.locator('[data-column="s1"] .otd-space[data-space-id="1LiveAAAAAAAA"]')).toBeHidden();
+    await page.click(".otd-space-player-toggle");
     await expect.poll(async () => (await playerShown(page)).state).toBe("На паузе");
     expect((await audio(page)).paused).toBe(true);
     await expect(listenButton(page, "1LiveAAAAAAAA")).toHaveText("Слушать");

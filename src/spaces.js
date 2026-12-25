@@ -404,6 +404,8 @@
     function card({ space, yours }, column) {
         const live = space.kind === "live";
         const item = el("article", `otd-space ${live ? "is-live" : "is-coming"}`);
+        // the one playing in this column is the player above: not shown again
+        if(player.space?.id === space.id && player.column === column.key) item.classList.add("otd-space-playing");
         item.dataset.spaceId = space.id;
 
         const top = el("div", "otd-space-top");
@@ -1720,6 +1722,7 @@
         .otd-spaces { --otd-live: #d0304f; padding: 6px 10px 16px; color: var(--otd-text, #14171a); font-size: 14px; line-height: 1.35; text-shadow: none; }
         html.dark .otd-spaces { --otd-live: #ff6b81; color: var(--otd-text, #fff); }
         .otd-spaces-section { margin: 0 0 6px; }
+        .otd-space.otd-space-playing, .otd-spaces-section:not(:has(> .otd-space:not(.otd-space-playing), > .otd-spaces-note)) { display: none; }
         .otd-spaces .otd-spaces-heading { display: block; margin: 8px 4px 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--otd-text-2, #657786); }
         .otd-spaces summary.otd-spaces-heading { cursor: pointer; list-style: none; }
         .otd-spaces summary.otd-spaces-heading::-webkit-details-marker { display: none; }
