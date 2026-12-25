@@ -39,7 +39,7 @@ test("TweeXDeck's tabs after TweetDeck's own, one for each section, a switch for
         ["pauseOnHover", true], ["steadyColumns", true], ["fillGaps", true], ["selfThreads", true], ["threadsOldestFirst", true], ["skeletons", true], ["calmRefresh", true], ["tabTitle", true], ["compactHeaders", true], ["collapseLong", true], ["loadAllReplies", true], ["instantReplies", true], ["grokChat", true], ["articles", true], ["smartCashtags", true],
         ["cleanLinks", true], ["absoluteTime", false], ["redraft", true], ["muteFromMenu", true], ["rowMuteBlock", false],
         ["inlineVideo", true], ["downloadMedia", true], ["copyMediaLinks", true], ["modernComposer", true], ["pasteImages", false],
-        ["emojiPicker", true], ["gifPicker", true], ["typeahead", true], ["longPosts", true], ["accountAccess", true], ["blockServiceWorker", false], ["loadWatchdog", true],
+        ["emojiPicker", true], ["gifPicker", true], ["typeahead", true], ["longPosts", true], ["threads", true], ["accountAccess", true], ["blockServiceWorker", false], ["loadWatchdog", true],
     ]);
     expect(await page.textContent('#otd-settings [data-feature="groupNotifications"]')).toBe(" Группировать лайки, ретвиты и подписки в уведомлениях");
     // "what: how" is a title and a hint under it
@@ -139,11 +139,11 @@ test("the search on a tab finds rows of every tab, in either language; a section
     await expect(search).toHaveAttribute("placeholder", "Поиск по настройкам");
 
     await search.fill("ТРЕД");
-    expect(await shown()).toEqual(["selfThreads", "threadsOldestFirst"]);
-    expect(await sections()).toEqual(["columns"]);
-    expect(await dividers()).toBe(0);
+    expect(await shown()).toEqual(["selfThreads", "threadsOldestFirst", "threads"]);
+    expect(await sections()).toEqual(["columns", "compose"]);
+    expect(await dividers()).toBe(1);
     await search.fill("thread");
-    expect(await shown()).toEqual(["selfThreads", "threadsOldestFirst"]);
+    expect(await shown()).toEqual(["selfThreads", "threadsOldestFirst", "threads"]);
     await search.fill("шрифт");
     // the icons replace TweetDeck's icon font, their hint says so
     expect(await shown()).toEqual(["otd-settings-font", "svgIcons"]);

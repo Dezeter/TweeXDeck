@@ -95,6 +95,7 @@ async function main() {
             load("/src/typeahead.js"),
             load("/src/modern-composer.js"),
             load("/src/long-posts.js"),
+            load("/src/thread.js"),
             load("/src/tweet-actions.js"),
         ]);
 

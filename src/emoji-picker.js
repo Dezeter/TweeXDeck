@@ -31,7 +31,8 @@
 
     // at the caret of the composer's text, and TweetDeck counts the characters again on "input"
     function insert(composer, emoji) {
-        const box = composer.querySelector("textarea.js-compose-text");
+        // a thread's added post when it was the one typed in last (thread.js)
+        const box = composer.querySelector("textarea[data-otd-target]") || composer.querySelector("textarea.js-compose-text");
         if(!box) return;
         const start = box.selectionStart ?? box.value.length;
         const end = box.selectionEnd ?? start;

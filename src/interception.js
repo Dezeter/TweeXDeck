@@ -2635,6 +2635,8 @@ const proxyRoutes = [
                 return { errors: (data?.errors || [{ code: 0, message: "" }]).map(e => ({ code: e.code ?? 0, message: e.message || "" })) };
             }
             if (data.errors && data.errors[0]) {
+                // X refusing with HTTP 200: TweetDeck gets {} as ever, thread.js X's reason
+                if (!result) document.dispatchEvent(new CustomEvent("otd-tweet-refused", { detail: data.errors[0] }));
                 return {};
             }
             if (!result) return {};
