@@ -40,6 +40,12 @@
     OTD.jQuery()?.(document).one("TD.ready.otd-theme", follow);
     systemDark?.addEventListener?.("change", follow);
     OTD.onChange(OTD.THEME_SYSTEM_STORAGE, follow);
+    // remembered for the next load: till TweetDeck knows the theme its loading screen is bright blue (injection.js)
+    const remember = () => {
+        if(window.TD?.ready) localStorage.OTDdarkPage = document.documentElement.classList.contains("dark") ? "1" : "";
+    };
+    new MutationObserver(remember).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    OTD.jQuery()?.(document).one("TD.ready.otd-loading", remember);
 
     // TweetDeck's dark blues, its bluish greys, its blue, its focus ring and pressed blue as the calm theme has
     // them: backgrounds, the darker app background, headers and drawers, borders, threads and scrollbars, grey and

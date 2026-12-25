@@ -62,15 +62,27 @@ test("five photos and more: each shown, in a row to scroll through with its arro
     await tweet(page, 1).locator(".js-media").hover();
     const prev = tweet(page, 1).locator(".otd-carousel-arrow.is-prev"), next = tweet(page, 1).locator(".otd-carousel-arrow.is-next");
     await expect(prev).toBeHidden();
+    // how many are past the edge, gone at the row's end
+    const past = tweet(page, 1).locator(".js-media");
+    await expect(past).toHaveAttribute("data-otd-past", /^\+\d+$/);
     await next.click();
     await expect.poll(at).toBeGreaterThan(100);
     await expect(prev).toBeVisible();
     await next.click();
     await expect(next).toBeHidden();
+    await expect(past).not.toHaveAttribute("data-otd-past", /./);
     await prev.click();
     await expect(next).toBeVisible();
     // an arrow doesn't open the tweet
     expect(await page.evaluate(() => window.__opened)).toBe(0);
+});
+
+test("in the dark theme the arrows stay on the pictures", async ({ page }) => {
+    await openColumn(page, [6]);
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await tweet(page, 0).locator(".js-media").hover();
+    const next = tweet(page, 0).locator(".otd-carousel-arrow.is-next");
+    expect(await next.evaluate(e => [getComputedStyle(e).position, getComputedStyle(e).backgroundColor, e.getBoundingClientRect().width])).toEqual(["absolute", expect.stringMatching(/^rgba\(15, 20, 25/), 32]);
 });
 
 test("a video among them has a play mark, a photo none", async ({ page }) => {

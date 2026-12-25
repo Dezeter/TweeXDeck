@@ -119,6 +119,25 @@ test("\"Ask Grok\" under a tweet explains it at once: the tweet goes with the qu
     await expect.poll(() => page.evaluate(() => window.__told.filter(e => e.kind === "grok").at(-1)?.text)).toMatch(/^answered by grok\.otd\.test, \d+ characters$/);
 });
 
+test("a table of Grok's is a table, and a long answer is left at its start", async ({ page }) => {
+    const long = ["| Name | Count |", "|---|:---:|", "| **cats** | 2 |", "", ...Array.from({ length: 60 }, (_, i) => `Line ${i}.\n`)].join("\n");
+    await open(page, { replies: [[200, answer(word(long))]] });
+    await ask(page, "100");
+    const said = panel(page).locator(".otd-grok-answer");
+    await expect(said.locator("th")).toHaveText(["Name", "Count"]);
+    await expect(said.locator("td strong")).toHaveText("cats");
+    await expect(said).not.toContainText("|");
+    await expect.poll(() => page.evaluate(() => window.__told.some(e => e.kind === "grok"))).toBe(true);
+    // the answer's first words in view, its end below
+    const where = await page.evaluate(() => {
+        const box = document.querySelector(".otd-grok-messages"), words = document.querySelector(".otd-grok-words");
+        return { start: words.getBoundingClientRect().top - box.getBoundingClientRect().top, below: box.scrollHeight - box.scrollTop - box.clientHeight };
+    });
+    expect(where.start).toBeGreaterThanOrEqual(0);
+    expect(where.start).toBeLessThan(120);
+    expect(where.below).toBeGreaterThan(200);
+});
+
 test("further questions go on in the same chat; a new chat or another tweet starts over", async ({ page }) => {
     const asked = await open(page, { replies: [
         [200, answer(word("Первый."))], [200, answer(word("Второй."))], [200, answer(word("Третий."))],

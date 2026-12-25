@@ -31,6 +31,11 @@
         const [prev, next] = [".is-prev", ".is-next"].map(at => grid.parentElement?.querySelector(`:scope > .otd-carousel-arrow${at}`));
         if(prev) prev.hidden = grid.scrollLeft < 2;
         if(next) next.hidden = grid.scrollLeft + grid.clientWidth > grid.scrollWidth - 2;
+        // how many are past the right edge, said over the corner: six looked like two
+        const edge = grid.getBoundingClientRect().right;
+        const past = [...grid.children].filter(item => (({ left, width }) => width && left + width / 2 > edge)(item.getBoundingClientRect())).length;
+        if(!past) delete grid.parentElement.dataset.otdPast;
+        else if(grid.parentElement.dataset.otdPast !== `+${past}`) grid.parentElement.dataset.otdPast = `+${past}`;
     }
 
     function arrow(grid, way) {
@@ -85,6 +90,7 @@
         .otd-carousel-arrow.is-prev::before { content: "‹"; }
         .otd-carousel-arrow.is-next::before { content: "›"; }
         .js-media:hover > .otd-carousel-arrow, .js-media > .otd-carousel-arrow:focus-visible { opacity: 1; }
+        .js-media[data-otd-past]:not(:is(.otd-has-thumb, .otd-quote-thumb) > .js-media)::after { content: attr(data-otd-past); position: absolute; right: 8px; bottom: 8px; z-index: 2; padding: 1px 8px; border-radius: 999px; background: rgba(15, 20, 25, .75); color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; pointer-events: none; }
         .js-media > .otd-carousel-arrow[hidden], :is(.otd-has-thumb, .otd-quote-thumb) > .js-media > .otd-carousel-arrow { display: none; }
     `);
 })();

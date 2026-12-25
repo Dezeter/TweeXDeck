@@ -269,11 +269,33 @@
         }
         parent.append(text.slice(last));
     }
-    // paragraphs, lists, headings, code; everything Grok writes goes in as text
+    // a table's row: its cells between "|"; the line under its head, of dashes
+    const cells = row => row.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map(cell => cell.trim().replace(/\\\|/g, "|"));
+    const RULE = /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*)?$/;
+    function table(head, rows) {
+        const row = (values, tag) => {
+            const tr = el("tr");
+            for(const value of values) {
+                const cell = el(tag);
+                inline(cell, value);
+                tr.append(cell);
+            }
+            return tr;
+        };
+        const thead = el("thead"), tbody = el("tbody"), node = el("table"), box = el("div", "", "otd-grok-table");
+        thead.append(row(head, "th"));
+        tbody.append(...rows.map(values => row(values, "td")));
+        node.append(thead, tbody);
+        box.append(node);
+        return box;
+    }
+    // paragraphs, lists, headings, code, tables; everything Grok writes goes in as text
     function markdown(box, text) {
         box.textContent = "";
         let list = null, paragraph = null, code = null;
-        for(const line of tidy(text).split("\n")) {
+        const lines = tidy(text).split("\n");
+        for(let at = 0; at < lines.length; at++) {
+            const line = lines[at];
             if(/^\s*```/.test(line)) {
                 if(code) code = null;
                 else {
@@ -290,6 +312,15 @@
                 continue;
             }
             if(!line.trim()) {
+                list = paragraph = null;
+                continue;
+            }
+            if(line.includes("|") && RULE.test(lines[at + 1] || "")) {
+                const rows = [];
+                let next = at + 2;
+                for(; next < lines.length && lines[next].includes("|"); next++) rows.push(cells(lines[next]));
+                box.append(table(cells(line), rows));
+                at = next - 1;
                 list = paragraph = null;
                 continue;
             }
@@ -630,6 +661,14 @@
     }
 
     const toBottom = () => ui.messages.scrollTop = ui.messages.scrollHeight;
+    // follows an answer as it comes until its start is at the top, then stays: it's read from the start
+    function follow(turn) {
+        const words = drawn.get(turn)?.words;
+        const bottom = ui.messages.scrollHeight - ui.messages.clientHeight;
+        if(!words?.isConnected) return toBottom();
+        const start = words.getBoundingClientRect().top - ui.messages.getBoundingClientRect().top + ui.messages.scrollTop - 12;
+        ui.messages.scrollTop = Math.max(ui.messages.scrollTop, Math.min(bottom, start));
+    }
     const atBottom = () => ui.messages.scrollHeight - ui.messages.scrollTop - ui.messages.clientHeight < 40;
 
     // a new question, with the tweet in the box
@@ -657,7 +696,7 @@
             frame = 0;
             const stick = atBottom();
             paintTurn(turn);
-            if(stick) toBottom();
+            if(stick) follow(turn);
         };
         let error = null;
         const chosen = picked();
@@ -708,7 +747,7 @@
         const stick = atBottom();
         paintTurn(turn);
         paint();
-        if(stick) toBottom();
+        if(stick) follow(turn);
     }
 
     // --- the past chats -------------------------------------------------------
@@ -899,6 +938,9 @@
         .otd-grok-panel .otd-grok-answer code { padding: 1px 5px; border: 0; border-radius: 5px; background: var(--g-soft); color: inherit; font-size: 13px; }
         .otd-grok-panel .otd-grok-answer pre { padding: 10px 12px; border: 0; border-radius: 12px; background: var(--g-soft); color: inherit; white-space: pre-wrap; }
         .otd-grok-panel .otd-grok-answer pre code { padding: 0; background: none; }
+        .otd-grok-panel .otd-grok-table { margin: 0 0 10px; overflow-x: auto; }
+        .otd-grok-panel .otd-grok-table table { border-collapse: collapse; font-size: 13px; line-height: 1.4; }
+        .otd-grok-panel .otd-grok-table :is(th, td) { padding: 4px 8px; border: 1px solid var(--g-line); text-align: left; vertical-align: top; }
         .otd-grok-panel .otd-grok-note { color: var(--g-dim); font-size: 13px; }
         .otd-grok-panel .otd-grok-note:empty { display: none; }
         .otd-grok-panel .otd-grok-typing { display: flex; align-items: center; gap: 8px; }

@@ -35,6 +35,8 @@ async function main() {
 
     let html = await load('/files/index.html');
     document.documentElement.innerHTML = html;
+    // a dark loading screen for a dark TweetDeck, as theme.js saw it last
+    if(localStorage.OTDdarkPage === "1") document.documentElement.classList.add("otd-dark-loading");
     otdDiagnostic({ kind: "step", step: "page" });
     // for the settings tab, which runs in the page and can't read the manifest itself in Firefox
     let manifest = await fetch(chrome.runtime.getURL('/manifest.json')).then(r => r.json()).catch(() => null);
