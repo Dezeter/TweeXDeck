@@ -37,7 +37,14 @@
         nav?.classList.toggle("is-selected", open);
         nav?.setAttribute("aria-expanded", String(open));
         count();
+        // the Grok panel closes where the two would overlap (grok-chat.js)
+        if(open) document.dispatchEvent(new CustomEvent("otd-panel-shown", { detail: "side" }));
     }
+    document.addEventListener("otd-panel-shown", e => {
+        const grok = document.querySelector(".otd-grok-panel:not([hidden])");
+        if(e.detail !== "grok" || !open || !grok) return;
+        if(columns().some(column => column.getBoundingClientRect().right + 24 > grok.getBoundingClientRect().left + 1)) setOpen(false);
+    });
 
     function setDocked(value) {
         if(value) localStorage[DOCK] = "1";
@@ -150,6 +157,8 @@
         const list = columns();
         const on = docked();
         document.documentElement.classList.toggle("otd-side", on && list.length > 0);
+        // more columns on the side are narrower, all of them in the window
+        document.documentElement.style.setProperty("--otd-side-count", list.length || 1);
         list.forEach((column, i) => {
             column.classList.toggle("otd-docked", on);
             column.style.setProperty("--otd-slot", i);
@@ -212,7 +221,7 @@
     const CLOSE_ICON = icon("<path d='M18 6 6 18'/><path d='m6 6 12 12'/>");
 
     OTD.addStyle(`
-        html { --otd-side-width: min(380px, calc(100vw - 80px)); }
+        html { --otd-side-width: min(380px, calc((100vw - 80px) / var(--otd-side-count, 1))); }
         /* the panel is fixed to the columns' part of the window, which TweetDeck moves for its drawers */
         html.otd-side .app-content { will-change: transform; }
         html.otd-side .app-columns { transform: none !important; }

@@ -524,11 +524,11 @@ test("the player shows who's on stage, and from the Space's chat who speaks and 
     asked.chat.socket.send(caption("alice", "Всем привет"));
     await expect.poll(() => stageShown(page)).toEqual(["Hana @hana", "Alice @alice *", "Gus @gus"]);
     expect((await playerShown(page)).state).toBe("Говорит Alice");
-    expect(await captionShown(page)).toBe("Alice: Всем привет");
+    expect(await captionShown(page)).toBe("Всем привет");
     asked.chat.socket.send(caption("alice", "Всем привет, сегодня <b>о главном</b>", true));
-    await expect.poll(() => captionShown(page)).toBe("Alice: Всем привет, сегодня <b>о главном</b>");
+    await expect.poll(() => captionShown(page)).toBe("Всем привет, сегодня <b>о главном</b>");
     // the speaker's name in bold, what they say as text
-    expect(await page.locator(".otd-space-player-caption b").allTextContents()).toEqual(["Alice:"]);
+    expect(await page.locator(".otd-space-player-caption b").allTextContents()).toEqual([]);
     // someone not on stage by AudioSpaceById's last answer: by the chat's name
     asked.chat.socket.send(caption("newcomer", "Можно вопрос?"));
     await expect.poll(() => playerShown(page).then(p => p.state)).toBe("Говорит newcomer");
@@ -545,7 +545,7 @@ test("the player shows who's on stage, and from the Space's chat who speaks and 
     expect(await page.locator(".otd-space-player-wide").getAttribute("aria-pressed")).toBe("true");
     // a click on them folds them back: the last one under the faces
     await page.click(".otd-space-player-caption");
-    await expect.poll(() => captionLines(page)).toEqual(["newcomer: Можно вопрос?"]);
+    await expect.poll(() => captionLines(page)).toEqual(["Можно вопрос?"]);
     expect(await page.evaluate(() => localStorage.OTDspacesCaptionsWide)).toBeUndefined();
 
     // a while after the last caption no one speaks, the caption goes later
@@ -661,7 +661,7 @@ test("captions from X's live chat, as x.com has them now: what was said before k
     await listenButton(page, "1LiveAAAAAAAA").click();
     await plays(page, 0.2);
     // the last one under the faces, by the name AudioSpaceById has for the id
-    await expect.poll(() => captionShown(page)).toBe("Alice: Всем привет, сегодня <b>о главном</b>");
+    await expect.poll(() => captionShown(page)).toBe("Всем привет, сегодня <b>о главном</b>");
     expect(await page.locator(".otd-space-player-cc").isHidden()).toBe(false);
     // across the column, with what was said before the listener came; once each, the chat answering again
     await page.click(".otd-space-player-wide");
@@ -696,7 +696,7 @@ test("a line for each phrase, the name over the first of one person's one after 
     await listenButton(page, "1LiveAAAAAAAA").click();
     await plays(page, 0.2);
     // under the faces: what's being said now, by whom
-    await expect.poll(() => captionShown(page)).toBe("Alice: шесть.");
+    await expect.poll(() => captionShown(page)).toBe("шесть.");
     await page.click(".otd-space-player-wide");
     await expect.poll(() => captionLines(page)).toEqual(["Alice: Раз,", "два.", "Hana: Три.", "Alice: Четыре.", "Alice: Пять,", "шесть."]);
     expect(await page.locator(".otd-space-player-caption b").allTextContents()).toEqual(["Alice:", "Hana:", "Alice:", "Alice:"]);
@@ -767,7 +767,7 @@ test("Google turning translation away for now: no more asked till a wait is over
     await expect(translate).toHaveAttribute("aria-label", "Перевод субтитров: русский — Google пока не переводит, снова через 1 мин");
     await expect(translate).toHaveClass(/is-waiting/);
     // what's said meanwhile isn't asked about till the wait is over
-    await expect.poll(() => captionShown(page), { timeout: 8000 }).toBe("Alice: And more");
+    await expect.poll(() => captionShown(page), { timeout: 8000 }).toBe("And more");
     expect(await page.evaluate(() => window.__google.length)).toBe(1);
     await page.click(".otd-space-player-wide");
     expect(await captionLines(page)).toEqual(["Hana: Good morning", "Alice: Hello there", "And more"]);
@@ -784,8 +784,8 @@ test("a caption translated as it's said, not once it's final: its translation go
     await expect.poll(() => cards(page)).toBe(4);
     await listenButton(page, "1LiveAAAAAAAA").click();
     await plays(page, 0.2);
-    await expect.poll(() => captionShown(page)).toBe("Alice: [ru] Hello there");
-    await expect.poll(() => captionShown(page), { timeout: 8000 }).toBe("Alice: [ru] Hello there, friends");
+    await expect.poll(() => captionShown(page)).toBe("[ru] Hello there");
+    await expect.poll(() => captionShown(page), { timeout: 8000 }).toBe("[ru] Hello there, friends");
     expect(await page.evaluate(() => window.__google.map(request => request.text))).toEqual(["Hello there", "Hello there, friends"]);
     expect(asked.filter(a => a.path === "/api/live-chat").length).toBeGreaterThan(1);
     expect(await page.evaluate(() => window.__told.filter(e => e.kind === "spaces-player").at(-1).messages)).toContain("live 45 as it's said:chatType,final,legacyUuid,message,ts,userId");
@@ -804,7 +804,7 @@ test("a caption of X's live chat shows as the audio gets to when it was said, by
     send(liveChat([{ ts: ns(NOW + 2000), chatType: 45, userId: ALICE, message: " Сейчас", legacyUuid: "c1", final: true }]));
     await page.waitForTimeout(800);
     expect(await captionShown(page)).toBeNull();
-    await explained(page, expect.poll(() => captionShown(page), { timeout: 8000 }).toBe("Alice: Сейчас"));
+    await explained(page, expect.poll(() => captionShown(page), { timeout: 8000 }).toBe("Сейчас"));
 });
 
 test("captions X won't turn on: the Space plays and its chat stays open, the diagnostics say so", async ({ page }) => {

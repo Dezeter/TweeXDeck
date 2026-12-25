@@ -30,6 +30,36 @@ test("the tweet box takes a post longer than 280, up to 25 000", async ({ page }
     expect(await page.evaluate(() => twttr.txt.parseTweet("x".repeat(3000)).valid)).toBe(true);
 });
 
+test("past 280 the box says X takes it only with Premium", async ({ page }) => {
+    await openPage(page);
+    await addTweetDeck(page);
+    await addScripts(page, "files/twitter-text.js", "src/otd-common.js", "src/long-posts.js");
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", TD.ui.template.render("compose/docked_compose", {})));
+    const box = page.locator("textarea.js-compose-text");
+    const note = page.locator(".otd-long-note");
+    await box.evaluate(el => el.closest(".js-docked-compose").querySelector(".js-compose-message-recipient-container").classList.add("is-hidden"));
+    await box.fill("x".repeat(280));
+    await expect(note).toHaveCount(0);
+    await box.fill("x".repeat(281));
+    await expect(note).toHaveText("281 characters: X takes more than 280 only with Premium");
+    await box.fill("short");
+    await expect(note).toHaveCount(0);
+});
+
+test("\"Expand tweet\" only under a text X cut, not under one that ends with \"…\" itself", async ({ page }) => {
+    await openPage(page);
+    await addTweetDeck(page);
+    await addScripts(page, "src/otd-common.js", "src/long-posts.js");
+    const offered = text => page.evaluate(text => {
+        const status = Object.assign(Object.create(TD.services.TwitterStatus.prototype), { id: "1", text, entities: { urls: [], media: [], hashtags: [], user_mentions: [], symbols: [] }, user: { screenName: "a" } });
+        status._generateHTMLText();
+        return status.htmlText.includes("expand-tweet");
+    }, text);
+    const words = "A thought that trails off, long enough for TweetDeck to take it for a post that was cut short, and then some more of it";
+    expect(await offered(`${words}…`)).toBe(false);
+    expect(await offered(`${words}… https://t.co/abcdefghij`)).toBe(true);
+});
+
 test("switched off, the tweet box stops at 280", async ({ page }) => {
     await openPage(page, { storage: { OTDlongPosts: "0" } });
     await addTweetDeck(page);

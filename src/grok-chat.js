@@ -441,7 +441,16 @@
         panel.hidden = false;
         document.documentElement.classList.add("otd-grok-open");
         ui.input.focus({ preventScroll: true });
+        // the notifications' side panel closes where the two would overlap (side-notifications.js)
+        document.dispatchEvent(new CustomEvent("otd-panel-shown", { detail: "grok" }));
     }
+    document.addEventListener("otd-panel-shown", e => {
+        const side = e.detail === "side" && panel && !panel.hidden && document.querySelector(".js-column.otd-docked");
+        if(!side) return;
+        const right = Math.max(...[...document.querySelectorAll(".js-column.otd-docked")].map(column => column.getBoundingClientRect().right));
+        // 24px: the side panel slides in from that far left of where it ends up
+        if(right + 24 > panel.getBoundingClientRect().left + 1) hide();
+    });
     function hide() {
         if(!panel) return;
         panel.hidden = true;

@@ -32,7 +32,8 @@ test("Ctrl+K opens it on the field; typing finds commands by their letters, Ente
     await page.keyboard.press("Control+KeyK");
     await expect(page.locator(".otd-palette-input")).toBeFocused();
     await expect(page.locator(".otd-palette-input")).toHaveAttribute("placeholder", "Команда или колонка…");
-    expect(await shown(page)).toContain("Новый твит");
+    // with nothing typed Enter writes a tweet, it doesn't flip a switch
+    expect((await shown(page))[0]).toBe("Новый твит");
     // TweetDeck's dark theme is on, so only the others are offered; its own English ones are hidden
     await page.keyboard.type("тема");
     expect(await shown(page)).toEqual(["Тема: светлая", "Тема: как в системе"]);

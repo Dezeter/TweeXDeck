@@ -1652,7 +1652,8 @@
         // under the faces the last one, by its name
         const lines = !captionsOn() || (state !== "playing" && !(wide && state === "paused")) ? []
             : wide ? captionLines(chat.lines.slice(-80)) : chat.caption && chat.lines.length ? captionLines(chat.lines.slice(-1)) : [];
-        const shownLines = lines.map(line => ({ name: line.name, original: line.original, text: wide || line.text.length <= 160 ? line.text : `…${line.text.slice(-160)}` }));
+        // the one line under the faces doesn't name again the one the line over it says is speaking
+        const shownLines = lines.map(line => ({ name: !wide && speaker && line.name === speaker.name ? "" : line.name, original: line.original, text: wide || line.text.length <= 160 ? line.text : `…${line.text.slice(-160)}` }));
         const drawnNow = JSON.stringify([wide, shownLines]);
         if(caption.otdDrawn !== drawnNow) {
             caption.otdDrawn = drawnNow;

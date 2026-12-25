@@ -365,6 +365,8 @@
 
         // capture phase: TweetDeck's keyboard shortcuts must not fire while reading
         const onKey = e => {
+            // the command palette opened over the article keeps its keys
+            if(e.target.closest?.("#otd-palette")) return;
             e.stopPropagation();
             if(e.key === "Escape") hide();
         };
