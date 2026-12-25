@@ -26,7 +26,7 @@
         { key: "svgIcons", storage: "OTDsvgIcons", section: "appearance",
             label: { ru: "Новые иконки: чёткие SVG в стиле x.com вместо шрифта TweetDeck", en: "New icons: sharp SVG in x.com's style instead of TweetDeck's font" } },
         { key: "modernLook", storage: "OTDmodernLook", section: "appearance",
-            label: { ru: "Улучшенная читаемость: контрастная светлая тема, крупные кнопки под твитом, видимый фокус клавиатуры", en: "Better readability: higher-contrast light theme, larger tweet buttons, visible keyboard focus" } },
+            label: { ru: "Улучшенная читаемость: контрастная светлая тема, крупные кнопки под твитом, видимый фокус клавиатуры, короткое меню «⋯»", en: "Better readability: higher-contrast light theme, larger tweet buttons, visible keyboard focus, a short \"…\" menu" } },
         { key: "grokTranslate", storage: "OTDgrokTranslate", section: "translation",
             label: { ru: "Переводить твиты через Grok", en: "Translate tweets with Grok" } },
         { key: "articlesTranslate", storage: "OTDarticlesTranslate", section: "translation",

@@ -108,8 +108,8 @@ test("\"Copy links to media\" copies the tweet's photos at full size", async ({ 
 test("\"Mute #tag\" and \"Mute tweets from …\" add TweetDeck's own mutes, once", async ({ page }) => {
     await openColumn(page);
     const items = await menu(page, "100", "Mute #News");
-    const at = items.indexOf("Mute @alice");
-    expect(items.slice(at, at + 5)).toEqual(["Mute @alice", "Mute #News", "Mute #cats", "Mute tweets from «Twitter for iPhone»", "Block @alice"]);
+    // the seldom used under "More…" at the end
+    expect(items.slice(items.indexOf("More…"))).toEqual(["More…", "Embed this Tweet", "Share via Email", "Tweet to @alice", "Mute #News", "Mute #cats", "Mute tweets from «Twitter for iPhone»"]);
     await menu(page, "100", "Mute tweets from «Twitter for iPhone»");
     await menu(page, "100", "Mute #News");
     // in lower case, as TweetDeck keeps them
@@ -122,11 +122,21 @@ test("\"Mute #tag\" and \"Mute tweets from …\" add TweetDeck's own mutes, once
     expect((await menu(page, "600")).filter(i => i.startsWith("Mute"))).toEqual([]);
 });
 
+test("\"More…\" keeps the menu open and shows the rest", async ({ page }) => {
+    await openColumn(page);
+    await menu(page, "100");
+    const rest = page.locator(".dropdown-menu .otd-menu-extra").first();
+    await expect(rest).toBeHidden();
+    await page.locator(".dropdown-menu [data-action=otd-more]").click();
+    await expect(rest).toBeVisible();
+    await expect(page.locator(".dropdown-menu .otd-menu-more")).toBeHidden();
+});
+
 test("\"Redraft\" opens your reply as it was typed, with its photo, then deletes it", async ({ page }) => {
     await openColumn(page);
     expect(await menu(page, "100")).not.toContain("Redraft");
     const items = await menu(page, "600", "Redraft");
-    expect(items.slice(-2)).toEqual(["Redraft", "Delete"]);
+    expect(items.slice(0, items.indexOf("More…")).slice(-2)).toEqual(["Redraft", "Delete"]);
     await expect.poll(() => page.evaluate(() => window.__log.map(entry => entry[0])), { timeout: 5000 }).toEqual(["confirm", "compose", "files", "delete"]);
     const [confirm, [, compose], files, deleted] = await log(page);
     expect(confirm[1]).toContain("The tweet will be deleted");
