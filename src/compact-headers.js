@@ -40,8 +40,13 @@
     function place(item, inHeader) {
         const tweet = item.querySelector(":scope > .js-stream-item-content > .js-tweet");
         const header = tweet?.querySelector(":scope > .tweet-header");
-        const replies = tweet?.querySelector(":scope > .tweet-body > .nbfc > .other-replies, :scope > .tweet-header > .other-replies");
-        if(!header || !replies) return;
+        // TweetDeck puts a header in again in place as a tweet's counts change, and a reply line moved into it went with
+        // the one before: the item keeps it
+        const replies = tweet?.querySelector(":scope > .tweet-body > .nbfc > .other-replies, :scope > .tweet-header > .other-replies") || item.otdReplies;
+        if(!header) return;
+        header.dataset.otdPlaced = "";
+        if(!replies) return;
+        item.otdReplies = replies;
         shorten(replies);
         replies.otdHome ||= replies.parentElement;
         if(inHeader && replies.parentElement !== header) header.querySelector(":scope > .account-link")?.after(replies);
@@ -67,6 +72,10 @@
         for(const column of document.querySelectorAll(".js-column[data-otd-headers-wide]")) {
             const was = column.dataset.otdHeadersWide;
             if(wide(column) !== (was === "1")) for(const item of column.querySelectorAll(".js-stream-item[data-otd-headers]")) place(item, was !== "1");
+        }
+        for(const header of document.querySelectorAll(".js-stream-item[data-otd-headers] > .js-stream-item-content > .js-tweet > .tweet-header:not([data-otd-placed])")) {
+            const item = header.closest(".js-stream-item");
+            if(!item.closest(".js-tweet-detail")) place(item, wide(item.closest(".js-column")));
         }
         for(const item of document.querySelectorAll(".js-stream-item:not([data-otd-headers])")) {
             if(item.closest(".js-tweet-detail")) continue;

@@ -136,6 +136,19 @@ test("an article tweet becomes a card that opens a reader", async ({ page }) => 
     expect(await page.$(".otd-article-overlay")).toBeNull();
 });
 
+test("the text put in again in place, as TweetDeck does: one card, the link hidden again", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+        const text = document.querySelector("#a500 .js-tweet-text");
+        const fresh = text.cloneNode(true);
+        delete fresh.dataset.otdArticle;
+        fresh.querySelector(".otd-article-link")?.classList.remove("otd-article-link");
+        text.replaceWith(fresh);
+    });
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector("#a500 a.url-ext")).display)).toBe("none");
+    await expect(page.locator("#a500 > * .js-tweet-text + .otd-article-card, #a500 .js-tweet-text ~ .otd-article-card")).toHaveCount(1);
+});
+
 test("the reader is styled in both themes", async ({ page }) => {
     await open(page, { dark: true });
     await page.click("#a500 .otd-article-card");

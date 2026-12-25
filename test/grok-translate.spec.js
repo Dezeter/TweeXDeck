@@ -228,6 +228,8 @@ test("TweetDeck putting a tweet's text in again in place, as it does when its co
         original: getComputedStyle(document.querySelector("#a100 .js-tweet-text")).display,
     }));
     const once = await shown();
+    // a card of another script's between the text and the translation, as an article's or a ticker's
+    await page.evaluate(() => document.querySelector("#a100 .js-tweet-text").insertAdjacentHTML("afterend", '<div class="otd-ticker-card"></div>'));
     for(let i = 0; i < 2; i++) {
         await again();
         await page.waitForTimeout(400);

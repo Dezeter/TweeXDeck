@@ -430,8 +430,11 @@
 
             getArticle(id).then(data => {
                 // without an article (someone else's article linked) the link stays as it is
-                if(!data || !text.isConnected || text.nextElementSibling?.classList.contains("otd-article-card")) return;
+                if(!data || !text.isConnected) return;
                 link.classList.add("otd-article-link");
+                // TweetDeck puts the text in again in place as a tweet's counts change: the card of the one before
+                // stays beside it
+                for(const old of text.parentElement.querySelectorAll(":scope > .otd-article-card")) old.remove();
                 text.after(buildCard(id, href, data));
             });
         }

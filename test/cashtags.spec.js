@@ -152,6 +152,20 @@ test("an attached asset is a card under the text: logo and chain, name, ticker, 
     expect(await page.locator('[data-key="2"] .otd-ticker-card').count()).toBe(0);
 });
 
+test("the text put in again in place, as TweetDeck does: the cashtag again, still one card", async ({ page }) => {
+    await openColumn(page);
+    await expect(card(page)).not.toHaveClass(/is-loading/);
+    await page.evaluate(TOKEN => {
+        const text = document.querySelector('[data-key="1"] .js-tweet-text');
+        const fresh = text.cloneNode(false);
+        delete fresh.dataset.otdCashtags;
+        fresh.textContent = `fixes it for tokens, like ${TOKEN} , where`;
+        text.replaceWith(fresh);
+    }, TOKEN);
+    await expect(page.locator('[data-key="1"] a.otd-smarttag')).toHaveCount(1);
+    await expect(card(page)).toHaveCount(1);
+});
+
 test("a fall is red; X not answering leaves the card with the name the text gave", async ({ page }) => {
     await openColumn(page, { change: -2.5 });
     await expect(card(page).locator(".otd-ticker-change")).toHaveText(/^-2,50\s%$/);

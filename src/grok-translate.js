@@ -363,14 +363,11 @@
         }
     }
 
-    // the node got reused for another tweet, remove our previous output
+    // the node got reused for another tweet, or its text put in again: remove our previous output. Anywhere beside
+    // the text, an article's or a ticker's card may stand between them
     function cleanup(unit) {
         const { text: orig } = unit;
-        let next = orig.nextElementSibling;
-        while(next && (next.classList.contains("otd-grok-tr") || next.classList.contains("otd-grok-toggle"))) {
-            next.remove();
-            next = orig.nextElementSibling;
-        }
+        for(const old of orig.parentElement?.querySelectorAll(":scope > .otd-grok-tr, :scope > .otd-grok-toggle") || []) old.remove();
         orig.classList.remove("otd-grok-orig");
         delete orig.dataset.otdGrok;
         delete orig.dataset.otdGrokDone;
