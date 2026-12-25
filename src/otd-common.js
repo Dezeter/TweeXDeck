@@ -98,7 +98,7 @@
         { key: "longPosts", storage: "OTDlongPosts", section: "compose",
             label: { ru: "Длинные посты, как на x.com с Premium: до 25 000 знаков вместо 280", en: "Long posts, as on x.com with Premium: up to 25,000 characters instead of 280" } },
         { key: "threads", storage: "OTDthreads", section: "compose",
-            label: { ru: "Треды: «+» в окне нового поста добавляет ещё посты, они публикуются по очереди, каждый ответом на предыдущий", en: "Threads: \"+\" in the new post box adds more posts, published one by one, each a reply to the one before" } },
+            label: { ru: "Треды: «+» в окне нового поста добавляет ещё посты со своими картинками, они публикуются по очереди, каждый ответом на предыдущий", en: "Threads: \"+\" in the new post box adds more posts, with pictures of their own, published one by one, each a reply to the one before" } },
         { key: "accountAccess", storage: "OTDaccountAccess", section: "other",
             label: { ru: "Открывать проверку X «вы человек?» (x.com/account/access) в новой вкладке, когда X её требует", en: "Open X's \"are you a person?\" check (x.com/account/access) in a new tab when X asks for it" } },
         { key: "blockServiceWorker", storage: "OTDblockServiceWorker", section: "other", default: false,
@@ -215,6 +215,8 @@
     // TweetDeck checks type, size and count, shows its own errors, and an inline reply moves to the docked
     // composer to show them. False when there's no upload input for that box.
     function attachFiles(box, files) {
+        // a thread's added post takes its own, or says why not (thread.js)
+        if(box.matches(".otd-thread-text")) return !!files.length && !box.dispatchEvent(new CustomEvent("otd-attach", { detail: files, cancelable: true }));
         let input = null;
         for(let el = box; el && !input; el = el.parentElement) input = el.querySelector("input.js-media-upload");
         if(!input || !files.length) return false;

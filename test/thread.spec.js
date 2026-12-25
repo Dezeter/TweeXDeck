@@ -19,8 +19,10 @@ let errors = [];
 test.afterEach(() => expect(errors).toEqual([]));
 
 // answer(n, variables): for the n-th post X gets, { status, body }, "lost", "hang", or a promise of one; none is X
-// taking it, with id 900 + n. `sent` is what X got: the operation and its variables.
-async function open(page, { answer, storage } = {}) {
+// taking it, with id 900 + n. `sent` is what X got: the operation and its variables. A file uploaded gets the next id
+// from 7; badUpload(n) has X refuse the n-th.
+async function open(page, { answer, storage, badUpload } = {}) {
+    let uploads = 0;
     const sent = [];
     errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -43,9 +45,15 @@ async function open(page, { answer, storage } = {}) {
             const request = route.request();
             const headers = { ...CORS, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": request.headers()["access-control-request-headers"] || "" };
             if(request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
-            const command = new URL(request.url()).searchParams.get("command");
+            const url = new URL(request.url());
+            const command = url.searchParams.get("command");
             if(command === "APPEND") return route.fulfill({ status: 204, headers, body: "" });
-            return route.fulfill({ status: command === "INIT" ? 202 : 200, contentType: "application/json", headers, body: '{"media_id":7,"media_id_string":"7"}' });
+            if(command === "INIT" && badUpload?.(uploads + 1)) {
+                uploads++;
+                return route.fulfill({ status: 400, contentType: "application/json", headers, body: '{"errors":[{"code":324,"message":"no"}]}' });
+            }
+            const id = command === "INIT" ? 7 + uploads++ : Number(url.searchParams.get("media_id"));
+            return route.fulfill({ status: command === "INIT" ? 202 : 200, contentType: "application/json", headers, body: JSON.stringify({ media_id: id, media_id_string: String(id) }) });
         },
         "http://otd.test/ext/files/emoji.json": route => route.fulfill({ contentType: "application/json", body: read("files/emoji.json") }),
     } });
@@ -74,7 +82,11 @@ async function open(page, { answer, storage } = {}) {
         const $ = require(0);
         const id = Object.keys(require.m).find(id => require.m[id].toString().includes("t.DockedComposeUiBase = "));
         const Drawer = require(id).DockedComposeUiBase;
-        document.body.innerHTML = `<div class="application js-app"><div class="js-app-content app-content is-open" style="transform:translateX(360px);margin-right:360px"><div class="js-drawer drawer" data-drawer="compose"></div></div></div>`;
+        document.body.innerHTML = `<div class="application js-app"><div class="js-app-content app-content is-open" style="transform:translateX(360px);margin-right:360px"><div class="js-drawer drawer" data-drawer="compose"></div></div></div><div id="compose-modal"></div>`;
+        // TweetDeck's upload of files, where the app has it: its input, "Add image", drag and drop
+        require(Object.keys(require.m).find(id => require.m[id].toString().includes('uploadInputSelector: ".js-media-upload"'))).attachTo("#compose-modal");
+        // and as the app passes its files on to the composer
+        $(document).on("uiFilesAdded", (e, data) => $(document).trigger("uiComposeFilesAdded", data));
         window.__closed = 0;
         window.__open = () => {
             Drawer.attachTo(".js-drawer", { props: { isVisible: true, shouldOpenOnMount: false, onShow: () => {}, onClose: () => { window.__closed++; Drawer.teardownAll(); } } });
@@ -106,6 +118,12 @@ async function write(page, first, ...rest) {
 }
 const chain = sent => sent.map(s => [s.op, s.tweet_text, s.reply?.in_reply_to_tweet_id || ""]);
 const closed = page => page.evaluate(() => window.__closed);
+const image = (name, type = "image/png") => ({ name, mimeType: type, buffer: Buffer.from(PNG, "base64") });
+// the added post i's own files (the first added one is 0)
+const part = (page, i) => page.locator(".otd-thread-part").nth(i);
+const pick = (page, i, ...files) => part(page, i).locator(".otd-thread-file").setInputFiles(files);
+const pictures = (page, i) => part(page, i).locator(".otd-thread-media");
+const media = sent => sent.map(s => [s.tweet_text, s.media.media_entities.map(m => m.media_id)]);
 // an answer of X held until release()
 function held(n, answer) {
     let release;
@@ -251,7 +269,7 @@ test("an empty or too long post: nothing goes at all", async ({ page }) => {
     const sent = await open(page, { storage: { OTDlongPosts: "0" } });
     await write(page, "one", "  ");
     await send(page).click();
-    await expect(said(page)).toHaveText("Пост 2 пустой: напишите что-нибудь или уберите его");
+    await expect(said(page)).toHaveText("Пост 2 пустой: напишите что-нибудь, прикрепите картинку или уберите его");
     await parts(page).first().fill("x".repeat(281));
     await expect(said(page)).toBeHidden();
     await expect(page.locator(".otd-thread-count")).toHaveText("-1");
@@ -362,7 +380,6 @@ test("a thread as a reply, a picture on its first post: both go with the first o
     }, PNG);
     await expect(page.locator(".js-media-added")).toBeVisible();
     await write(page, "one", "two");
-    await expect(said(page)).toHaveText("Картинки и видео прикрепляются только к первому посту");
     await send(page).click();
     await expect.poll(() => closed(page)).toBe(1);
     expect(sent.map(s => [s.tweet_text, s.reply?.in_reply_to_tweet_id, s.media.media_entities])).toEqual([
@@ -371,7 +388,7 @@ test("a thread as a reply, a picture on its first post: both go with the first o
     ]);
 });
 
-test("closed with attachments on the first post: the texts come back, and it's said the files didn't", async ({ page }) => {
+test("closed with attachments: the texts and the files of every post come back", async ({ page }) => {
     const sent = await open(page, { answer: n => n === 1 ? "lost" : undefined });
     await page.evaluate(png => {
         const file = new File([Uint8Array.from(atob(png), c => c.charCodeAt(0))], "a.png", { type: "image/png" });
@@ -379,18 +396,119 @@ test("closed with attachments on the first post: the texts come back, and it's s
     }, PNG);
     await expect(page.locator(".js-media-added")).toBeVisible();
     await write(page, "one", "two");
+    await pick(page, 0, image("b.png"));
     await send(page).click();
     await expect(said(page)).toContainText("Неизвестно, опубликован ли пост 1");
     await page.click(".js-compose-close");
     await page.evaluate(() => window.__open());
+    await expect(page.locator(".js-media-added")).toBeHidden();
     // the warning stays for the one bringing it back
     await expect(said(page)).toContainText("Проверьте профиль");
     await page.click(".otd-thread-restore");
     await expect(said(page)).toContainText("Проверьте профиль");
-    await expect(said(page)).toContainText("Вложения первого поста не сохранились");
     await expect(box(page)).toHaveValue("one");
+    await expect(page.locator(".js-media-added")).toBeVisible();
     expect(await values(page)).toEqual(["two"]);
+    await expect(pictures(page, 0)).toHaveCount(1);
     expect(sent.length).toBe(1);
+});
+
+test("each post has pictures of its own, one with a picture and no text too", async ({ page }) => {
+    const sent = await open(page);
+    await write(page, "one", "two", "");
+    await pick(page, 0, image("a.png"), image("b.png"));
+    await pick(page, 1, image("c.gif", "image/gif"));
+    await expect(pictures(page, 0)).toHaveCount(2);
+    await expect(pictures(page, 1).locator(".otd-thread-kind")).toHaveText("GIF");
+    // nothing goes up till the thread is sent, and the caret stays where it was
+    await parts(page).first().press("End");
+    await pick(page, 0, image("d.png"));
+    await pictures(page, 0).nth(2).locator(".otd-thread-detach").click();
+    await expect(pictures(page, 0)).toHaveCount(2);
+    await send(page).click();
+    await expect.poll(() => closed(page)).toBe(1);
+    expect(media(sent)).toEqual([["one", []], ["two", ["7", "8"]], ["", ["9"]]]);
+});
+
+test("what a post can't have is said, and not added", async ({ page }) => {
+    await open(page);
+    await write(page, "one", "two");
+    await pick(page, 0, image("1.png"), image("2.png"), image("3.png"), image("4.png"), image("5.png"));
+    await expect(said(page)).toHaveText("Не больше 4 картинок на пост");
+    await expect(pictures(page, 0)).toHaveCount(0);
+    await pick(page, 0, image("a.gif", "image/gif"));
+    await pick(page, 0, image("b.png"));
+    await expect(said(page)).toHaveText("Видео и GIF — по одному на пост, без других вложений");
+    await expect(pictures(page, 0)).toHaveCount(1);
+    await pick(page, 0, image("c.webp", "image/webp"));
+    await expect(said(page)).toHaveText("Можно прикрепить JPG, PNG, GIF или MP4");
+});
+
+test("a file that doesn't go up: nothing is posted, the texts and files stay", async ({ page }) => {
+    const sent = await open(page, { badUpload: n => n === 1 });
+    await write(page, "one", "two");
+    await pick(page, 0, image("a.png"));
+    await send(page).click();
+    await expect(said(page)).toContainText("Вложения поста 2 не загрузились. Ничего не опубликовано, тексты остались.");
+    await expect(box(page)).toHaveValue("one");
+    await expect(box(page)).toBeEnabled();
+    expect(await values(page)).toEqual(["two"]);
+    await expect(pictures(page, 0)).toHaveCount(1);
+    expect(sent).toEqual([]);
+    // sent again by hand, it goes
+    await send(page).click();
+    await expect.poll(() => closed(page)).toBe(1);
+    expect(media(sent).map(([text, ids]) => [text, ids.length])).toEqual([["one", 0], ["two", 1]]);
+});
+
+test("stopped at a post with a picture: it goes to the box above with it", async ({ page }) => {
+    const sent = await open(page, { answer: n => n === 2 ? REFUSED : undefined });
+    await write(page, "one", "two", "three");
+    await pick(page, 0, image("a.png"));
+    await pick(page, 1, image("b.png"));
+    await send(page).click();
+    await expect(said(page)).toContainText("Опубликовано 1 из 3");
+    await expect(box(page)).toHaveValue("two");
+    await expect(page.locator(".js-media-added")).toBeVisible();
+    await expect(pictures(page, 0)).toHaveCount(1);
+    await send(page).click();
+    await expect.poll(() => closed(page)).toBe(1);
+    expect(media(sent).slice(2).map(([text, ids]) => [text, ids.length])).toEqual([["two", 1], ["three", 1]]);
+});
+
+test("pasted, dropped, a GIF picked and \"Add image\" go to the post they're for", async ({ page }) => {
+    await open(page);
+    await write(page, "one", "two", "three");
+    const give = (i, kind) => page.evaluate(([i, kind, png]) => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([Uint8Array.from(atob(png), c => c.charCodeAt(0))], "a.png", { type: "image/png" }));
+        const area = document.querySelectorAll(".otd-thread-text")[i];
+        if(kind === "paste") area.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }));
+        else if(kind === "drop") area.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true }));
+        else return OTD.attachFiles(area, [...transfer.files]);
+    }, [i, kind, PNG]);
+    await give(0, "paste");
+    await expect(pictures(page, 0)).toHaveCount(1);
+    await give(0, "drop");
+    await expect(pictures(page, 0)).toHaveCount(2);
+    expect(await give(1, "gif")).toBe(true);
+    await expect(pictures(page, 1)).toHaveCount(1);
+    await expect(page.locator(".js-media-added")).toBeHidden();
+
+    // TweetDeck's "Add image", for the post typed in last
+    await parts(page).last().click();
+    const chosen = page.waitForEvent("filechooser");
+    await page.click(".js-add-image-button");
+    await (await chosen).setFiles([image("b.png")]);
+    await expect(pictures(page, 1)).toHaveCount(2);
+    await expect(page.locator(".js-media-added")).toBeHidden();
+    // and for the first box when that was
+    await box(page).click();
+    const own = page.waitForEvent("filechooser");
+    await page.click(".js-add-image-button");
+    await (await own).setFiles([image("c.png")]);
+    await expect(page.locator(".js-media-added")).toBeVisible();
+    await expect(pictures(page, 1)).toHaveCount(2);
 });
 
 test("a thread with a quote: the quoted post goes with the first only", async ({ page }) => {

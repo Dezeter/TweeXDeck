@@ -1,27 +1,35 @@
 // Threads in the new post box, as x.com has them: "+" under the text adds posts after the first, and "Post all"
 // publishes them one by one, each a reply to the one before, from the account picked. Each goes the way TweetDeck
 // sends a post: its uiSendTweet, answered by dataTweetSent or dataTweetError, so interception.js makes the same
-// CreateTweet (or CreateNoteTweet) of it. The first post is prepared by TweetDeck's composer itself, so a reply, a
-// quote and media go with it; the added ones are text. When a post doesn't go, the ones after it aren't sent, their
-// texts stay, and nothing is sent again by itself. With no post added TweetDeck's own sending isn't touched.
+// CreateTweet (or CreateNoteTweet) of it. The first post is prepared by TweetDeck's composer itself, so a reply and
+// a quote go with it. Each added post has images, a video or a GIF of its own, uploaded the way TweetDeck uploads
+// them, all before the first post goes: when one doesn't go up, nothing is out. When a post doesn't go, the ones
+// after it aren't sent, their texts and files stay, and nothing is sent again by itself. With no post added TweetDeck's own sending isn't touched.
 // Loaded by injection.js after otd-common.js. Switch "threads".
 (() => {
     if(!OTD.isOn("threads")) return;
     const $ = OTD.jQuery();
     if(!$) return;
 
-    // how long X may take to answer a post, and TweetDeck to upload the first post's media before that
+    // how long X may take to answer a post, and to take an image or a video before that
     const TIMEOUT = 90000;
     const UPLOAD_TIMEOUT = 600000;
+    // what a post can have, as TweetDeck keeps to X's rules for the first: 4 images, or a video, or a GIF
+    const TYPES = ["image/jpeg", "image/png", "image/gif", "video/mp4"];
+    const MB = 1048576;
+    const LIMITS = { "image/gif": 15 * MB, "video/mp4": 512 * MB };
+    const ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>';
 
     const L = OTD.label({
         ru: {
             add: "Добавить пост в тред", post: n => `Пост ${n}`, remove: "Убрать пост", placeholder: "Что дальше?",
             posted: "опубликован", going: "отправляется…", sending: (n, all) => `Публикуется пост ${n} из ${all}…`, sent: all => `Тред опубликован, постов: ${all}`,
-            empty: n => `Пост ${n} пустой: напишите что-нибудь или уберите его`, long: n => `Пост ${n} слишком длинный`,
+            empty: n => `Пост ${n} пустой: напишите что-нибудь, прикрепите картинку или уберите его`, long: n => `Пост ${n} слишком длинный`,
             first: "Первый пост отправить нельзя: проверьте текст, аккаунт и отметку подтверждения",
             schedule: "Тред нельзя отложить по расписанию", account: "Тред публикуется только от одного аккаунта",
-            media: "Картинки и видео прикрепляются только к первому посту", filesLost: "Вложения первого поста не сохранились: добавьте их заново",
+            attach: "Картинка, видео или GIF", detach: "Убрать вложение", uploading: "Загружаются вложения…", notUp: n => `Вложения поста ${n} не загрузились.`,
+            type: "Можно прикрепить JPG, PNG, GIF или MP4", four: "Не больше 4 картинок на пост", alone: "Видео и GIF — по одному на пост, без других вложений",
+            big: "Файл слишком большой: картинка до 5 МБ, GIF до 15 МБ, видео до 512 МБ",
             none: "Ничего не опубликовано, тексты остались.", partly: (done, all) => `Опубликовано ${done} из ${all}, дальше отправка остановлена.`,
             refused: (n, why) => `X не принял пост ${n}: ${why}`, unknown: n => `Неизвестно, опубликован ли пост ${n}: X его не подтвердил. Проверьте профиль, прежде чем отправлять снова.`,
             goesOn: "Неотправленный пост — в верхнем поле, он пойдёт ответом на последний опубликованный.", profile: "Открыть профиль",
@@ -30,10 +38,12 @@
         en: {
             add: "Add a post to the thread", post: n => `Post ${n}`, remove: "Remove post", placeholder: "What's next?",
             posted: "posted", going: "sending…", sending: (n, all) => `Posting ${n} of ${all}…`, sent: all => `Thread posted: ${all} posts`,
-            empty: n => `Post ${n} is empty: write something or remove it`, long: n => `Post ${n} is too long`,
+            empty: n => `Post ${n} is empty: write something, add a picture or remove it`, long: n => `Post ${n} is too long`,
             first: "The first post can't be sent: check its text, the account and the confirmation box",
             schedule: "A thread can't be scheduled", account: "A thread is posted from one account only",
-            media: "Images and video go with the first post only", filesLost: "The first post's attachments weren't kept: add them again",
+            attach: "Image, video or GIF", detach: "Remove attachment", uploading: "Uploading attachments…", notUp: n => `Post ${n}'s attachments didn't upload.`,
+            type: "JPG, PNG, GIF or MP4 can be attached", four: "No more than 4 images in a post", alone: "A video or a GIF goes alone in its post",
+            big: "The file is too large: an image up to 5 MB, a GIF up to 15 MB, a video up to 512 MB",
             none: "Nothing was posted, your texts are still here.", partly: (done, all) => `${done} of ${all} posted, then it stopped.`,
             refused: (n, why) => `X refused post ${n}: ${why}`, unknown: n => `Post ${n} may or may not be out: X didn't confirm it. Check your profile before sending again.`,
             goesOn: "The post that didn't go is in the box above: it will reply to the last one out.", profile: "Open profile",
@@ -54,7 +64,7 @@
         return registry?.findInstanceInfoByNode(box.parentElement).map(info => info.instance).find(i => typeof i.prepareSendTweet === "function" && i.state);
     }
 
-    let parts = [];     // the texts of the posts after the first, as they are in the box
+    let parts = [];     // the posts after the first, as they are in the box: { text, files }
     let job = null;     // the thread being sent
     let draft = null;   // an unsent thread whose box was closed, or changed under it
     let note = null;    // said under the posts: { text, profile, goesOn, problem, passing }
@@ -108,6 +118,39 @@
         });
     }
 
+    // X's id of a file, uploaded as TweetDeck uploads the first post's
+    function upload(file, accountKey) {
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(reject, UPLOAD_TIMEOUT);
+            const done = (finish, value) => {
+                clearTimeout(timer);
+                finish(value);
+                return value;
+            };
+            const account = TD.controller.clients.getClient(accountKey).oauth.account;
+            TD.net.ajax.upload(file, account).addCallbacks(id => done(id ? resolve : reject, id), error => done(reject, error));
+        });
+    }
+
+    // why files can't go with those a post has
+    function refusal(have, added) {
+        if(added.some(file => !TYPES.includes(file.type))) return L.type;
+        const all = [...have, ...added];
+        if(all.length > 4) return L.four;
+        if(all.length > 1 && all.some(file => file.type in LIMITS)) return L.alone;
+        return added.some(file => file.size > (LIMITS[file.type] || 5 * MB)) ? L.big : "";
+    }
+
+    // the files' addresses for their pictures, given back when they're gone
+    const urls = new Map();
+    const urlOf = file => urls.get(file) || urls.set(file, URL.createObjectURL(file)).get(file);
+    function forget(files) {
+        for(const file of files) {
+            URL.revokeObjectURL(urls.get(file));
+            urls.delete(file);
+        }
+    }
+
     // the data of the thread's post i, as TweetDeck's composer makes it for one account
     let serial = 0;
     function dataFor(thread, i) {
@@ -116,6 +159,7 @@
             data = {
                 requestId: `otdThread${Date.now()}-${++serial}`, type: "reply", text: thread.texts[i], files: [], from: [thread.accountKey],
                 inReplyToStatusId: thread.posted.id_str, autoPopulateReplyMetadata: true, excludeReplyUserIds: thread.first.excludeReplyUserIds,
+                mediaId: thread.ids[i]?.join(",") || undefined,
             };
         }
         const media = !i && data.accountsMediaIds ? { mediaIds: data.accountsMediaIds[thread.accountKey] } : {};
@@ -135,9 +179,9 @@
         if(unfit(state)) return unfit(state);
         // TweetDeck's own word on the first post: its length, account and the safeguard's check box
         if(box.querySelector(".js-send-button.is-disabled")) return L.first;
-        for(const [i, text] of parts.entries()) {
-            if(!text.trim()) return L.empty(i + 2);
-            if(length(text) > maxLength()) return L.long(i + 2);
+        for(const [i, part] of parts.entries()) {
+            if(!part.text.trim() && !part.files.length) return L.empty(i + 2);
+            if(length(part.text) > maxLength()) return L.long(i + 2);
         }
         return "";
     }
@@ -168,8 +212,9 @@
         const url = state.quotedTweet ? ` ${state.quotedTweet.getChirpURL()}` : "";
         const first = composer.prepareSendTweet({ ...state, hasQuotedTweet: !!state.quotedTweet, rawTweetText: state.tweetText + url });
         job = {
-            box, composer, first, accountKey: first.from[0], done: 0, posted: null,
-            texts: [state.tweetText, ...parts], inReplyTo: state.inReplyTo, quotedTweet: state.quotedTweet,
+            box, composer, first, accountKey: first.from[0], done: 0, posted: null, ids: [], uploading: false,
+            texts: [state.tweetText, ...parts.map(part => part.text)], files: [first.files || [], ...parts.map(part => part.files)],
+            inReplyTo: state.inReplyTo, quotedTweet: state.quotedTweet,
         };
         parts = [];
         note = null;
@@ -181,6 +226,18 @@
     }
 
     async function run(thread) {
+        // the added posts' files first (the first post's went up as they were picked)
+        if(thread.files.slice(1).some(files => files.length)) {
+            thread.uploading = true;
+            draw();
+            try {
+                thread.ids = await Promise.all(thread.files.map((files, i) => Promise.all((i ? files : []).map(file => upload(file, thread.accountKey).catch(() => { throw i; })))));
+            } catch(i) {
+                return stop(thread, "", i);
+            }
+            thread.uploading = false;
+            draw();
+        }
         while(thread.done < thread.texts.length) {
             const result = await post(dataFor(thread, thread.done));
             if(!result.posted) return stop(thread, result.reason);
@@ -202,6 +259,7 @@
         job = null;
         note = null;
         version++;
+        forget(thread.files.flat());
         if(mine) {
             composer.removeFiles();
             composer.mergeState({ tweetText: "", quotedTweet: null });
@@ -235,18 +293,19 @@
         return { id: thread.posted.id_str, htmlText: "", user: { screenName: name, name, profileImageURL: "" } };
     }
 
-    function stop(thread, reason) {
-        const { composer, texts, done } = thread;
+    // a post didn't go, or the files of post `failed` + 1 didn't go up (nothing is out then)
+    function stop(thread, reason, failed) {
+        const { composer, texts, files, done } = thread;
         const mine = untouched(thread);
         job = null;
         version++;
         const held = {
-            first: texts[done], parts: texts.slice(done + 1), accountKey: thread.accountKey,
-            inReplyTo: done ? chirpOf(thread) : thread.inReplyTo, quotedTweet: done ? null : thread.quotedTweet,
-            hadFiles: !done && !!thread.first.files?.length,
+            first: texts[done], firstFiles: files[done], parts: texts.slice(done + 1).map((text, i) => ({ text, files: files[done + 1 + i] })),
+            accountKey: thread.accountKey, inReplyTo: done ? chirpOf(thread) : thread.inReplyTo, quotedTweet: done ? null : thread.quotedTweet,
         };
-        const text = [done ? L.partly(done, texts.length) : reason ? L.none : "", reason ? L.refused(done + 1, reason) : L.unknown(done + 1)].filter(Boolean).join(" ");
-        note = { text, profile: screenName(thread.accountKey), goesOn: done > 0 };
+        const text = failed ? `${L.notUp(failed + 1)} ${L.none}`
+            : [done ? L.partly(done, texts.length) : reason ? L.none : "", reason ? L.refused(done + 1, reason) : L.unknown(done + 1)].filter(Boolean).join(" ");
+        note = { text, profile: failed ? "" : screenName(thread.accountKey), goesOn: done > 0 };
         if(bound?.composer === composer) composer.mergeState({ sendingStatus: "ready" });
         if(mine) {
             parts = held.parts;
@@ -268,6 +327,11 @@
         if(held.inReplyTo) Object.assign(compose, { type: "reply", popFromInline: true, inReplyTo: held.inReplyTo, mentions: [], autoPopulateReplyMetadata: true });
         $(document).trigger("uiDockedComposeTweet", compose);
         if(held.inReplyTo && held.quotedTweet) bound?.composer.mergeState({ quotedTweet: held.quotedTweet });
+        const area = bound?.box.querySelector("textarea.js-compose-text");
+        if(held.firstFiles?.length && area) {
+            OTD.attachFiles(area, held.firstFiles);
+            forget(held.firstFiles);
+        }
     }
 
     // the box is gone (the panel closed): what was in it is kept
@@ -277,8 +341,8 @@
         // a thread on its way has its own texts
         if(job) return;
         const state = composer.state;
-        const now = state.tweetType === "message" ? held : { first: state.tweetText, inReplyTo: state.inReplyTo, quotedTweet: state.quotedTweet, accountKey: state.selectedAccountKeys[0] };
-        if(parts.length && now && [now.first, ...parts].some(text => text.trim())) draft = { ...now, parts, hadFiles: held?.hadFiles };
+        const now = state.tweetType === "message" ? held : { first: state.tweetText, firstFiles: held?.firstFiles, inReplyTo: state.inReplyTo, quotedTweet: state.quotedTweet, accountKey: state.selectedAccountKeys[0] };
+        if(parts.length && now && ([now.first, ...parts.map(part => part.text)].some(text => text.trim()) || parts.some(part => part.files.length))) draft = { ...now, parts };
         if(!draft) note = null;
         parts = [];
         version++;
@@ -315,16 +379,77 @@
         node.classList.toggle("is-over", left < 0);
     }
 
-    function partNode(text, i, thread) {
+    // the pictures of a post's files, each with a button to take it off (not while it's going)
+    function drawFiles(list, files, going, remove) {
+        list.hidden = !files.length;
+        list.replaceChildren(...files.map((file, n) => {
+            const item = el("div", "otd-thread-media");
+            const video = file.type === "video/mp4";
+            const picture = el(video ? "video" : "img", "");
+            picture.src = urlOf(file);
+            picture.draggable = false;
+            if(video) Object.assign(picture, { muted: true, preload: "metadata" });
+            else picture.alt = file.name;
+            item.append(picture);
+            if(video || file.type === "image/gif") item.append(el("span", "otd-thread-kind", video ? "▶" : "GIF"));
+            if(!going) item.append(button("otd-thread-detach", "×", L.detach, () => remove(n)));
+            return item;
+        }));
+    }
+
+    // files picked, pasted or dropped for the added post i
+    function attach(i, added, list) {
+        const part = parts[i];
+        if(!part || job || !added.length) return;
+        const why = refusal(part.files, added);
+        note = why ? { text: why, passing: true } : null;
+        if(!why) {
+            part.files = [...part.files, ...added];
+            showFiles(i, list);
+        }
+        draw();
+    }
+    function showFiles(i, list) {
+        drawFiles(list, parts[i].files, false, n => {
+            forget(parts[i].files.splice(n, 1));
+            note = null;
+            showFiles(i, list);
+            draw();
+        });
+    }
+
+    // TweetDeck's own "drop here" state, which a drop on a post of the thread would otherwise leave on
+    function endDrag() {
+        const upload = document.querySelector("input.js-media-upload")?.parentElement;
+        for(const info of upload && registry?.findInstanceInfoByNode(upload) || []) {
+            const { instance } = info;
+            if(typeof instance.getDragStatuses !== "function") continue;
+            instance.currentDragElement = null;
+            instance.mergeState({ dragStatus: instance.getDragStatuses().WAITING });
+        }
+    }
+
+    function partNode({ text, files }, i, thread) {
         const node = el("div", "otd-thread-part");
         const head = el("div", "otd-thread-head");
         const counter = el("span", "otd-thread-count");
         const area = el("textarea", "otd-thread-text");
         head.append(el("span", "", L.post(i + 2)));
-        if(thread) head.append(el("span", "otd-thread-state", i + 1 < thread.done ? `✓ ${L.posted}` : i + 1 === thread.done ? L.going : ""));
+        if(thread) head.append(el("span", "otd-thread-state", i + 1 < thread.done ? `✓ ${L.posted}` : i + 1 === thread.done && !thread.uploading ? L.going : ""));
         head.append(counter);
+        const list = el("div", "otd-thread-files");
+        const input = el("input", "otd-thread-file");
+        Object.assign(input, { type: "file", accept: TYPES.join(","), multiple: true, hidden: true });
+        input.addEventListener("change", () => {
+            attach(i, [...input.files], list);
+            input.value = "";
+        });
         if(!thread) {
+            const pick = button("otd-thread-attach", "", L.attach, () => input.click());
+            pick.innerHTML = ICON;
+            head.append(pick);
             head.append(button("otd-thread-remove", "×", L.remove, () => {
+                forget(parts[i].files);
                 parts.splice(i, 1);
                 note = null;
                 version++;
@@ -340,7 +465,7 @@
         area.disabled = !!thread;
         count(counter, text);
         area.addEventListener("input", () => {
-            parts[i] = area.value;
+            parts[i].text = area.value;
             fit(area);
             count(counter, area.value);
             if(note?.passing) note = null;
@@ -352,13 +477,31 @@
             e.stopPropagation();
             $(area).trigger("uiComposeSendTweet", {});
         });
-        // TweetDeck's media go with the first post, whatever box they're pasted in
-        area.addEventListener("paste", e => {
-            if(![...e.clipboardData?.items || []].some(item => item.kind === "file")) return;
-            note = { text: L.media, passing: true };
-            draw();
+        // the GIF picker's (OTD.attachFiles)
+        area.addEventListener("otd-attach", e => {
+            e.preventDefault();
+            attach(i, e.detail, list);
         });
-        node.append(head, area);
+        area.addEventListener("paste", e => {
+            const pasted = [...e.clipboardData?.items || []].filter(item => item.kind === "file").map(item => item.getAsFile()).filter(Boolean);
+            if(!pasted.length || !OTD.isOn("pasteImages")) return;
+            // copied from an office app the clipboard has the text too, let that through
+            if(!e.clipboardData.types.includes("text/plain")) e.preventDefault();
+            attach(i, pasted, list);
+        });
+        // dropped on this post: not for TweetDeck, which would give it to the first
+        node.addEventListener("drop", e => {
+            const dropped = [...e.dataTransfer?.files || []];
+            if(!dropped.length) return;
+            e.preventDefault();
+            e.stopPropagation();
+            endDrag();
+            attach(i, dropped, list);
+        });
+        node.addEventListener("dragover", e => e.preventDefault());
+        if(thread) drawFiles(list, files, true);
+        else showFiles(i, list);
+        node.append(head, area, list, input);
         return node;
     }
 
@@ -368,12 +511,12 @@
         kept.append(el("span", ""), button("otd-thread-restore", L.restore, "", () => {
             const held = draft;
             draft = null;
-            if(held.hadFiles) note = { ...note, text: [note?.text, L.filesLost].filter(Boolean).join(" ") };
             put(held);
             parts = held.parts.slice();
             version++;
             draw();
         }), button("otd-thread-discard", L.discard, "", () => {
+            forget(draft.parts.flatMap(part => part.files));
             draft = null;
             note = null;
             draw();
@@ -385,7 +528,7 @@
         link.rel = "noopener noreferrer";
         said.append(el("span", ""), link);
         const add = button("otd-thread-add", "", "", () => {
-            parts.push("");
+            parts.push({ text: "", files: [] });
             note = null;
             version++;
             draw();
@@ -410,15 +553,15 @@
         const message = state.tweetType === "message";
         set(root, "hidden", message);
         const mine = job?.box === box ? job : null;
-        const shown = mine ? mine.texts.slice(1) : parts;
+        const shown = mine ? mine.texts.slice(1).map((text, i) => ({ text, files: mine.files[i + 1] })) : parts;
         const list = root.querySelector(".otd-thread-parts");
+        // drawn again for another list of posts, not for another file: the post typed in keeps the caret
         if(list.dataset.version !== String(version)) {
             list.dataset.version = version;
             list.replaceChildren(...shown.map((text, i) => partNode(text, i, mine)));
             list.querySelectorAll("textarea").forEach(fit);
         }
-        const files = !!state.files?.length;
-        if(!message) bound.held = { first: state.tweetText, inReplyTo: state.inReplyTo, quotedTweet: state.quotedTweet, accountKey: state.selectedAccountKeys[0], hadFiles: files };
+        if(!message) bound.held = { first: state.tweetText, firstFiles: composer.getFiles?.() || [], inReplyTo: state.inReplyTo, quotedTweet: state.quotedTweet, accountKey: state.selectedAccountKeys[0] };
 
         const why = unfit(state);
         // what stood in the way of sending is said only while it does
@@ -430,7 +573,7 @@
 
         const said = root.querySelector(".otd-thread-note");
         const goesOn = note?.goesOn && state.inReplyTo && !draft ? ` ${L.goesOn}` : "";
-        const text = job ? L.sending(job.done + 1, job.texts.length) : note ? note.text + goesOn : parts.length ? why || (files ? L.media : "") : "";
+        const text = job ? job.uploading ? L.uploading : L.sending(job.done + 1, job.texts.length) : note ? note.text + goesOn : parts.length ? why : "";
         set(said, "hidden", !text);
         set(said.firstChild, "textContent", text);
         said.classList.toggle("is-error", !job && !!note);
@@ -473,6 +616,14 @@
             bound = { box, composer };
             version++;
             $(box).on("uiComposeSendTweet", onSend);
+            // the post typed in last takes TweetDeck's "Add image", as it takes the pickers' emoji and GIFs
+            box.addEventListener("click", e => {
+                const area = box.querySelector("textarea[data-otd-target]");
+                if(!area || job || !e.target.closest(".js-add-image-button")) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                area.closest(".otd-thread-part").querySelector(".otd-thread-file").click();
+            }, true);
             // the part last typed in takes the emoji picker's emoji
             box.addEventListener("focusin", e => {
                 if(!e.target.matches("textarea")) return;
@@ -484,7 +635,7 @@
     });
 
     window.addEventListener("beforeunload", e => {
-        if(!job && !draft && !parts.some(text => text.trim())) return;
+        if(!job && !draft && !parts.some(part => part.text.trim() || part.files.length)) return;
         e.preventDefault();
         e.returnValue = "";
     });
@@ -505,11 +656,18 @@
         ${ROOT} .otd-thread-count { margin-left: auto; }
         ${ROOT} .otd-thread-count.is-over { color: #e0245e; font-weight: 700; }
         ${ROOT} textarea.otd-thread-text { display: block; box-sizing: border-box; width: 100%; min-height: 44px; max-height: 40vh; margin: 2px 0 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--otd-t-text); font-family: inherit; font-size: 15px; line-height: 20px; resize: none; }
-        ${ROOT} .otd-thread-part:focus-within { border-color: var(--otd-accent, #1d9bf0); }
+        ${ROOT} .otd-thread-part:focus-within, ${ROOT} .otd-thread-part:has([data-otd-target]) { border-color: var(--otd-accent, #1d9bf0); }
         ${ROOT} textarea.otd-thread-text:focus { border: 0; box-shadow: none; }
         ${ROOT} textarea.otd-thread-text:disabled { opacity: .6; }
         ${ROOT} button.otd-thread-remove { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--otd-t-muted); font-size: 18px; line-height: 20px; }
         ${ROOT} button.otd-thread-remove:hover, ${ROOT} button.otd-thread-remove:focus-visible { background: var(--otd-accent-tint, rgba(29, 155, 240, .15)); color: var(--otd-t-text); }
+        ${ROOT} button.otd-thread-attach { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--otd-accent, #1d9bf0); cursor: pointer; }
+        ${ROOT} button.otd-thread-attach:hover, ${ROOT} button.otd-thread-attach:focus-visible { background: var(--otd-accent-tint, rgba(29, 155, 240, .15)); }
+        ${ROOT} .otd-thread-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        ${ROOT} .otd-thread-media { position: relative; width: 72px; height: 72px; overflow: hidden; border-radius: 8px; background: rgba(127, 127, 127, .2); }
+        ${ROOT} .otd-thread-media img, ${ROOT} .otd-thread-media video { display: block; width: 100%; height: 100%; object-fit: cover; }
+        ${ROOT} .otd-thread-kind { position: absolute; left: 4px; bottom: 4px; padding: 0 4px; border-radius: 4px; background: rgba(0, 0, 0, .7); color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; }
+        ${ROOT} button.otd-thread-detach { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .7); color: #fff; font-size: 15px; line-height: 18px; cursor: pointer; }
         ${ROOT} .otd-thread-note { font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
         ${ROOT} .otd-thread-note.is-error { border-color: #e0245e; }
         ${ROOT} .otd-thread-note a { display: block; margin-top: 4px; color: var(--otd-accent, #1d9bf0); }
