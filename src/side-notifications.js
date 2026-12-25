@@ -2,6 +2,7 @@
 // what's new, slides it out over the columns, and back. It stays TweetDeck's own column, filled and updated as before,
 // only drawn beside the left menu instead of among the others, until "back to the columns" in its header; a column's
 // header has the button to send it to the side too. Closed by the button again, Esc or a click on another column.
+// While the column stands in the row its icon is in the left menu already, and "Notifications" isn't there twice.
 // Loaded by injection.js after otd-common.js. Switch "sideNotifications".
 (() => {
     if(!OTD.isOn("sideNotifications")) return;
@@ -168,6 +169,9 @@
         const hidden = new Set(on ? list.map(column => column.dataset.column) : []);
         for(const item of document.querySelectorAll(".js-column-nav-list li[data-column]")) item.classList.toggle("otd-docked-nav", hidden.has(item.dataset.column));
         addNav();
+        const nav = document.querySelector(".otd-notif-nav");
+        const inRow = list.length > 0 && !on;
+        if(nav && nav.hidden !== inRow) nav.hidden = inRow;
         if(wanted && on && list.length) {
             wanted = 0;
             setOpen(true);

@@ -32,8 +32,10 @@ async function openDeck(page, { storage, notifications = true, scripts = [] } = 
         TD.controller.columnManager.addColumnToUI = () => document.querySelector(".js-app-columns").insertAdjacentHTML("beforeend", window.__mine());
     }, [["#7a5cd6", "#1f6f8b", "#e0245e", "#17bf63"].map(avatar), notifications]);
     await addScripts(page, "src/otd-common.js", ...scripts, "src/side-notifications.js");
-    await page.waitForSelector(".otd-notif-nav");
+    await page.waitForSelector(".otd-notif-nav", { state: "attached" });
 }
+// the column sent to the side by its header's button, the panel closed
+const dock = page => column(page).locator(".otd-side-dock").click();
 
 const bell = page => page.locator(".otd-notif-nav");
 const badge = page => page.locator(".otd-notif-badge");
@@ -49,11 +51,13 @@ const addNew = (page, ...ids) => page.evaluate(ids => {
 
 test("the button takes the column out of the row and slides it out over the others, and back", async ({ page }) => {
     await openDeck(page);
-    // in its column until asked
+    // in its column until sent to the side: its icon among the columns' is enough there
     await expect(column(page)).toBeVisible();
+    await expect(bell(page)).toBeHidden();
+    const row = await box(column(page));
+    await dock(page);
     expect(await page.evaluate(() => document.querySelector(".app-navigator").firstElementChild.className)).toContain("otd-notif-nav");
     await expect(bell(page)).toContainText("Уведомления");
-    const row = await box(column(page));
 
     await bell(page).click();
     await expect(column(page)).toBeVisible();
@@ -95,8 +99,7 @@ test("the count of what came since it was last open", async ({ page }) => {
     // in its column, what's new is in sight
     await expect(badge(page)).toBeHidden();
 
-    await bell(page).click();
-    await bell(page).click();
+    await dock(page);
     await addNew(page, "104", "105");
     await expect(badge(page)).toHaveText("2");
     // the count is there after a reload too
@@ -117,6 +120,7 @@ test("the count of what came since it was last open", async ({ page }) => {
 
 test("closed by Esc and by a click on another column, not by one inside it", async ({ page }) => {
     await openDeck(page);
+    await dock(page);
     await bell(page).click();
     await column(page).locator("article").first().click({ position: { x: 100, y: 20 } });
     await expect(column(page)).toBeVisible();
@@ -136,8 +140,7 @@ test("closed by Esc and by a click on another column, not by one inside it", asy
 
 test("TweetDeck going to its column opens it, to another closes it; the drawer moves it with the columns", async ({ page }) => {
     await openDeck(page);
-    await bell(page).click();
-    await bell(page).click();
+    await dock(page);
     const go = data => page.evaluate(data => OTD.jQuery()(document).trigger("uiColumnFocus", data), data);
     await go({ columnKey: "n1" });
     await expect(column(page)).toBeVisible();
