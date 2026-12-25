@@ -13,7 +13,7 @@
     const OURS = new Set(["What's happening?", "Tweet your reply", "Post your reply", "Start a new message", "Что происходит?", "Ваш ответ", "Новое сообщение"]);
 
     const PANEL = {
-        "Tweet": "Новый пост", "Post": "Новый пост", "New Tweet": "Новый пост", "New post": "Новый пост", "Add column": "Добавить колонку",
+        "Tweet": "Новый пост", "Post": "Новый пост", "New Tweet": "Новый пост", "New post": "Новый пост", "Add column": "Новая колонка",
         "Expand": "Развернуть", "Collapse": "Свернуть", "Accounts": "Аккаунты", "Settings": "Настройки", "Search": "Поиск",
     };
     const NOTICES = {

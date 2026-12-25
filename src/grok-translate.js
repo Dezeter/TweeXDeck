@@ -466,7 +466,9 @@
         /* a translation is the tweet's text in another language: its size and color */
         html.otd-comfortable .stream-item .otd-grok-tr.tweet-text, html.otd-comfortable .quoted-tweet .otd-grok-tr { font-size: max(15px, 1rem); }
         html .stream-item .quoted-tweet .otd-grok-tr { color: var(--otd-text) !important; }
-        html .otd-grok-toggle { display: block; width: fit-content; margin: 3px 0 4px; font-size: max(13px, .8125rem); line-height: 1.35; color: var(--otd-text-3, #657786); }
+        html .otd-grok-toggle { display: block; width: fit-content; margin: 3px 0 4px; font-size: max(13px, .8125rem); line-height: 1.35; }
+        /* on the parts, over TweetDeck's colors of links */
+        html .otd-grok-toggle > span:first-child { color: var(--otd-text-3, #657786); }
         html .otd-grok-toggle > span:last-child { color: var(--otd-accent, #1da1f2); }
         html .otd-grok-toggle:hover > span:last-child { text-decoration: underline; }
     `);

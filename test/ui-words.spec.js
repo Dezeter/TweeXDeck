@@ -20,7 +20,7 @@ test.describe("in Russian", () => {
     test.use({ locale: "ru-RU" });
     test("the left panel and the notices are Russian, the tweet box says what it's for", async ({ page }) => {
         await open(page);
-        await expect.poll(() => texts(page, ".app-header .app-nav-link-text")).toEqual(["Добавить колонку", "Свернуть", "Настройки"]);
+        await expect.poll(() => texts(page, ".app-header .app-nav-link-text")).toEqual(["Новая колонка", "Свернуть", "Настройки"]);
         expect(await texts(page, ".app-header .tweet-button .label")).toEqual(["Новый пост"]);
         // names stay as they are, TweetDeck's data-title too
         expect(await texts(page, ".activity-header, .tweet-context")).toEqual(["Jon — лайк", "Liked — репост"]);
