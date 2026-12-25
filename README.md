@@ -18,7 +18,7 @@ This is an independently developed fork of [OldTweetDeck by dimden](https://gith
 - [Smart cashtags](#smart-cashtags): "$Index" instead of a token's address in a tweet's text, and a card with its price and chart, as on x.com
 - [Grouped notifications](#grouped-notifications): likes, retweets and follows like on x.com
 - [Notifications on the side](#notifications-on-the-side): a button in the left menu slides the column out over the others when you want to look, with a count of what's new
-- [A new post box](#new-post-box) as on x.com, in place of TweetDeck's "New Tweet" panel
+- [A new post box](#new-post-box) as on x.com, in place of TweetDeck's "New Tweet" panel, with [threads](#threads)
 - [Replies to other people hidden](#replies-in-home-columns) in home columns
 - [All replies](#all-replies-in-the-tweet-view) in the tweet view, and [your sent replies](#instant-replies) shown right away
 - [Pasting images](#pasting-images) into the compose box with Ctrl+V
@@ -121,6 +121,7 @@ The same settings are kept in `localStorage`, so they can also be changed from t
 | "Find a GIF" button | `OTDgifPicker` |
 | Suggestions as you type an @name or #hashtag | `OTDtypeahead` |
 | Long posts | `OTDlongPosts` |
+| Threads in the new post box | `OTDthreads` |
 | Long posts collapsed in a column | `OTDcollapseLong` |
 | Better readability: contrast, larger buttons, keyboard focus | `OTDmodernLook` |
 | Lights out (off by default, `'1'` turns it on) | `OTDlightsOut` |
@@ -168,7 +169,11 @@ A quote Tweet can have images and video too, as on x.com: TweetDeck kept them ap
 
 ## New post box
 
-TweetDeck's "New Tweet" panel is drawn as x.com's: in the columns' colour and a little wider (360px), the accounts as round avatars with the one you post from ringed, a text box without a frame that grows with what you type, and under a hairline a row of icons (image, emoji, GIF, schedule, direct message) with **Post** at its end. The box says what it is for: a new post, "Post your reply" or "Start a new message". A picked date is shown over the text and the button says **Schedule**; the calendar opens under the row. TweetDeck's words are X's: "New post", "Post". It's still TweetDeck's own box, with everything it does: several accounts, replies, quotes, media, scheduled tweets, direct messages and "Stay open".
+TweetDeck's "New Tweet" panel is drawn as x.com's: in the columns' colour and a little wider (360px), the accounts as round avatars with the one you post from ringed, a text box without a frame that grows with what you type, and under a hairline a row of icons (image, emoji, GIF, schedule, direct message) with **Post** at its end. The box says what it is for: a new post, "Post your reply" or "Start a new message". A picked date is shown over the text and the button says **Schedule**; the calendar opens under the row. TweetDeck's words are X's: "New post", "Post". It's still TweetDeck's own box, with everything it does: several accounts, replies, quotes, media, scheduled tweets, direct messages and "Stay open". A post X refuses (a duplicate, say) stays in the box; TweetDeck took X's refusal for a post sent and lost the text.
+
+## Threads
+
+"+ Add a post to the thread" under the text adds more posts to the box, and **Post all** publishes them one by one, from the account picked, each a reply to the one before. A reply, a quote, images and video go with the first post; the added ones are text. When a post doesn't go, the ones after it aren't sent and nothing is sent again by itself: the texts stay, the box says how many are out, and the post that didn't go is in it as a reply to the last one out. A thread whose panel was closed is offered back, without its attachments; it isn't kept over a reload of the page, which asks first. A thread can't be scheduled, nor posted from several accounts at once, and the added posts have no @name suggestions.
 
 ## Long posts
 

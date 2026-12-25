@@ -192,6 +192,18 @@ test("X refusing a post stops the thread: nothing sent again, the rest kept, and
     expect(chain(sent).slice(2)).toEqual([["CreateTweet", "two", "901"], ["CreateTweet", "three", "903"]]);
 });
 
+test("a single post X refuses with HTTP 200 stays in the box: TweetDeck doesn't take it for sent", async ({ page }) => {
+    const sent = await open(page, { answer: n => n === 1 ? REFUSED : undefined });
+    await write(page, "one");
+    await send(page).click();
+    await expect.poll(() => sent.length).toBe(1);
+    await expect(box(page)).toBeEnabled();
+    await page.waitForTimeout(700);
+    expect(await closed(page)).toBe(0);
+    await expect(box(page)).toHaveValue("one");
+    expect(sent.length).toBe(1);
+});
+
 test("the last one refused: it stays alone, and TweetDeck's own send replies with it", async ({ page }) => {
     const sent = await open(page, { answer: n => n === 2 ? REFUSED : undefined });
     await write(page, "one", "two");
