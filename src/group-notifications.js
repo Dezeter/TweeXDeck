@@ -154,6 +154,8 @@
         .otd-notif-compact .tweet-text .otd-grok-para { display: inline; margin: 0; }
         .otd-notif-compact .tweet-text .otd-grok-para::after { content: " "; }
         .otd-notif-compact .js-media, .otd-notif-compact .js-media-preview-container, .otd-notif-compact .js-card-container, .otd-notif-compact .js-quote-detail { display: none !important; }
+        /* nor the buttons under it, a red heart there reading as your own like: the opened tweet has them */
+        .otd-notif-compact ul.js-tweet-actions { display: none !important; }
     `);
 
     OTD.watch(scan);

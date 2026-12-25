@@ -70,6 +70,8 @@ test("likes of one tweet and follows in a row are grouped like on x.com", async 
     // the liked tweet is cut to about three lines, without media
     expect(items[0]).toMatchObject({ compact: true, media: false });
     expect(items[0].textHeight).toBeLessThanOrEqual(80);
+    // and without the buttons under it
+    expect(await page.locator(".js-chirp-container > article").first().locator("ul.js-tweet-actions").isVisible()).toBe(false);
 
     // a new like of the same tweet arrives on top and heads the group
     await page.evaluate(() => addChirp(act("favorite", U.h, T.t1), true));

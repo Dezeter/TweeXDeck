@@ -92,6 +92,12 @@ test("\"Ask Grok\" under a tweet explains it at once: the tweet goes with the qu
         return { order: [...ul.children].map(li => li.classList.contains("otd-grok-ask") ? "GROK" : li.querySelector("a").getAttribute("rel")), lines: new Set([...ul.children].map(li => li.offsetTop)).size };
     });
     expect(row).toEqual({ order: ["reply", "retweet", "favorite", "GROK", "actionsMenu"], lines: 1 });
+    // not in a narrow column, where G asks
+    const button = page.locator('article[data-key="100"] li.otd-grok-ask');
+    await page.evaluate(() => document.body.classList.add("is-narrow-columns"));
+    await expect(button).toBeHidden();
+    await page.evaluate(() => document.body.classList.remove("is-narrow-columns"));
+    await expect(button).toBeVisible();
 
     await ask(page, "100");
     await expect(panel(page)).toBeVisible();

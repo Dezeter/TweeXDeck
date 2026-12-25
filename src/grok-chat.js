@@ -893,6 +893,8 @@
     OTD.addStyle(`
         /* sized as TweetDeck's icon box is, as the translation's one */
         .otd-grok-ask-icon svg { display: block; width: 100%; height: 100%; }
+        /* a narrow column has no room for one more button: G asks about the tweet under the pointer there */
+        body.is-narrow-columns ul.js-tweet-actions > li.tweet-action-item.otd-grok-ask { display: none !important; }
         .otd-grok-ask > a:hover .otd-grok-ask-icon { color: var(--otd-accent, #1da1f2); }
         .tweet-detail-actions.otd-grok-ask-row { display: flex !important; }
         .tweet-detail-actions.otd-grok-ask-row > .tweet-detail-action-item { flex: 1 1 0; width: auto !important; }
