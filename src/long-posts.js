@@ -72,6 +72,8 @@
         html .otd-grok-translated:not(.otd-grok-original) .otd-clamped.otd-grok-orig, html .otd-grok-original .otd-clamped.otd-grok-tr { display: none !important; }
         .otd-more-text { display: block; width: fit-content; margin: 2px 0 4px; font-size: max(14px, .9375rem); }
         .otd-more-text:hover { text-decoration: underline; }
+        /* the tweet quoted or replied to in the tweet box: its first lines, so the box stays in sight */
+        .js-docked-compose :is(.js-tweet-text, .js-quoted-tweet-text, .otd-grok-tr) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; text-box: normal; }
     `);
 })();
 

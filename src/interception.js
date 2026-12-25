@@ -246,7 +246,9 @@ function rememberCashtags(result) {
     const before = smartCashtags.get(id);
     let tags = [...(note?.entity_set?.smarttags || []), ...(result.legacy?.entities?.smarttags || [])]
         .filter(tag => tag?.tag?.rest_id && typeof tag.text === "string" && tag.text)
-        .map(tag => ({ id: String(tag.tag.rest_id), text: tag.text, name: String(tag.tag.info?.info?.name || ""), ticker: String(tag.tag.info?.info?.ticker || "") }));
+        .map(tag => ({ id: String(tag.tag.rest_id), text: tag.text, name: String(tag.tag.info?.info?.name || ""), ticker: String(tag.tag.info?.info?.ticker || "") }))
+        // a long post's entities are its note's, once its text is put in whole
+        .filter((tag, i, all) => all.findIndex(other => other.id === tag.id && other.text === tag.text) === i);
     let attached = Array.isArray(result.cashtag_attachments) ? result.cashtag_attachments.map(a => a?.rest_id).filter(Boolean).map(String) : null;
     if (!tags.length && !attached) return;
     if (!tags.length) tags = before?.tags || [];

@@ -209,8 +209,8 @@ const layout = page => page.evaluate(() => [...document.querySelectorAll("articl
     return {
         label: article.dataset.otdLabel,
         out,
-        // the buttons the tweet's last line, under its text and media
-        buttonsLast: !media || !buttons || buttons.top >= Math.max(box(media).bottom, text.bottom) - 0.5,
+        // the buttons the tweet's last line, under its text and media; a grouped like has none
+        buttonsLast: !media || !buttons || !buttons.height || buttons.top >= Math.max(box(media).bottom, text.bottom) - 0.5,
         // TweetDeck's own preview: under the text, the body's width, no taller than a strip
         under: under ? [under.top >= text.bottom - 0.5, Math.abs(under.width - body.width) <= 1, under.height <= 200] : null,
         // Firefox lays out in fractions of a pixel: half a pixel either way is the same place
