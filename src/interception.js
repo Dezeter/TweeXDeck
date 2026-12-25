@@ -1932,6 +1932,8 @@ const proxyRoutes = [
                 return xhr.storage.notifications;
             }
             try {
+                // X refusing (the report has its status and code): nothing to parse
+                if (xhr.status >= 400) return [];
                 const response = JSON.parse(xhr.responseText);
                 const entries = response.timeline.instructions.find((i) => i.addEntries).addEntries.entries;
                 const go = response.globalObjects;
@@ -3382,11 +3384,16 @@ XMLHttpRequest = function () {
             if (/^https:\/\/([a-z]+\.)?(x|twitter)\.com\//.test(url)) {
                 this.otdId = ++otdRequests;
                 this.addEventListener("loadend", () => {
-                    document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "response", id: this.otdId, method, url: String(url).split("?")[0], status: this.status }) }));
                     let body = "";
                     try {
                         if (this.status >= 400 || this.status === 200) body = String(this.responseText || "").slice(0, 4000);
                     } catch (e) {}
+                    // X's codes of its errors, numbers only, for the report to say why it refused
+                    let codes = "";
+                    try {
+                        if (this.status >= 400) codes = JSON.parse(body).errors.map(e => Number(e.code)).filter(Boolean).slice(0, 3).join(", ");
+                    } catch (e) {}
+                    document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "response", id: this.otdId, method, url: String(url).split("?")[0], status: this.status, codes }) }));
                     otdAccountAccess(this.status, this.responseURL, body);
                 });
             }

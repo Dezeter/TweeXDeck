@@ -204,7 +204,10 @@
                 const old = clean(entry.url).match(/^api\.(?:x|twitter)\.com(\/.*)/)?.[1];
                 if(old) tally(oldApi, old.replace(/\d{5,}/g, "{id}"), {});
             }
-            else tally(failed, `${entry.method} ${clean(entry.url)} ${status || entry.error || ""}`, { method: String(entry.method), url: clean(entry.url), status, error: entry.error ? String(entry.error) : "" });
+            else {
+                const codes = String(entry.codes || "").replace(/[^\d, ]/g, "");
+                tally(failed, `${entry.method} ${clean(entry.url)} ${status || entry.error || ""} ${codes}`, { method: String(entry.method), url: clean(entry.url), status, codes, error: entry.error ? String(entry.error) : "" });
+            }
         }
     });
     const mask = text => String(text || "").replace(/'(nonce|sha\d+)-[^']*'/g, "'$1-…'");
@@ -352,7 +355,7 @@
         else if(reloadedRecently()) list.push(T.reloaded);
         return list;
     }
-    const describe = r => `${r.method} ${r.url} — ${r.status || (r.error ? `${T.notSent} (${r.error})` : T.noAnswer)}`;
+    const describe = r => `${r.method} ${r.url} — ${r.status || (r.error ? `${T.notSent} (${r.error})` : T.noAnswer)}${r.codes ? ` (X: ${r.codes})` : ""}`;
     // requests X hasn't answered for at least `ms`, the longest waiting first
     const waitingFor = ms => [...pending.values()].filter(r => Date.now() - r.at >= ms).sort((a, b) => a.at - b.at)
         .map(r => ({ ...r, seconds: Math.round((Date.now() - r.at) / 1000) }));
