@@ -4,6 +4,77 @@
 // count, and the one files/twitter-text.js puts on window. Loaded by injection.js after otd-common.js.
 // Past 280 the box says that X takes such a post only with Premium: the post is not held back, as only X knows the
 // account's. Switch "longPosts".
+// In a column a long post shows its first 12 lines and "Show more", as on x.com: one took screens of the column. An
+// opened tweet is whole. Switch "collapseLong"; interception.js has the whole text in retweets and quotes for it
+(() => {
+    if(!OTD.isOn("collapseLong")) return;
+
+    const LABEL = OTD.label({ ru: { more: "Показать ещё" }, en: { more: "Show more" } });
+    const TEXT = ".js-column article.js-stream-item :is(.js-tweet-text, .js-quoted-tweet-text)";
+    const LINES = 12, FROM = 14; // collapsed to 12 only where that hides two or more
+    const measured = new WeakMap(); // text -> how it was when measured, and whether it's long
+    const opened = new Set(); // "Show more" clicked: stays whole, TweetDeck draws tweets anew as it likes
+
+    const lineHeight = text => {
+        const css = getComputedStyle(text);
+        return parseFloat(css.lineHeight) || parseFloat(css.fontSize) * 1.35;
+    };
+    function more(key) {
+        const button = document.createElement("a");
+        button.href = "#";
+        button.className = "otd-more-text";
+        button.textContent = LABEL.more;
+        // a click on a tweet opens it
+        const stop = e => { e.preventDefault(); e.stopPropagation(); };
+        button.addEventListener("mousedown", stop);
+        button.addEventListener("click", e => {
+            stop(e);
+            opened.add(key);
+            collapse();
+        });
+        return button;
+    }
+
+    function collapse() {
+        // measured first, changed after: the page is laid out once
+        const changes = [];
+        for(const text of document.querySelectorAll(TEXT)) {
+            if(text.closest(".tweet-detail, .js-tweet-detail, .otd-notif-compact")) continue;
+            const box = text.parentElement;
+            const translation = box.querySelector(":scope > .otd-grok-tr");
+            const shown = translation?.getClientRects().length ? translation : text;
+            const state = `${shown === text} ${shown.textContent.length} ${shown.clientWidth}`;
+            let long = measured.get(text);
+            if(long?.state !== state) {
+                // not laid out (a column off screen or hidden): measured when it is
+                if(!shown.clientWidth) continue;
+                long = { state, is: shown.scrollHeight > lineHeight(shown) * FROM };
+                measured.set(text, long);
+            }
+            const item = text.closest("article.js-stream-item");
+            const key = `${item.dataset.key} ${text.classList.contains("js-quoted-tweet-text")}`;
+            changes.push({ text, translation, key, on: long.is && !opened.has(key) });
+        }
+        for(const { text, translation, key, on } of changes) {
+            text.classList.toggle("otd-clamped", on);
+            translation?.classList.toggle("otd-clamped", on);
+            const after = translation || text;
+            const button = text.parentElement.querySelector(":scope > .otd-more-text");
+            if(!on) button?.remove();
+            else if(after.nextElementSibling !== button || !button) after.after(button || more(key));
+        }
+    }
+    OTD.watch(collapse);
+
+    OTD.addStyle(`
+        html .otd-clamped { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: ${LINES}; overflow: hidden !important; text-box: normal !important; }
+        /* the translation and the original are both collapsed: grok-translate.js hides one of them */
+        html .otd-grok-translated:not(.otd-grok-original) .otd-clamped.otd-grok-orig, html .otd-grok-original .otd-clamped.otd-grok-tr { display: none !important; }
+        .otd-more-text { display: block; width: fit-content; margin: 2px 0 4px; font-size: max(14px, .9375rem); }
+        .otd-more-text:hover { text-decoration: underline; }
+    `);
+})();
+
 (() => {
     // X cuts a long post's text, as a retweet of it has it, with "…" and a link to the rest; TweetDeck offers "Expand
     // tweet" under every text that ends with "…", one a person ended so too

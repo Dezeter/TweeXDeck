@@ -256,6 +256,16 @@ function rememberCashtags(result) {
     if (smartCashtags.size > 3000) smartCashtags.delete(smartCashtags.keys().next().value);
 }
 
+// the whole text of a long post in a retweet and a quote too, which have it cut at 280: long-posts.js collapses it in a
+// column. Without that, only with TweetDeck's "auto expand", for a retweet
+function wholeText(legacy, result) {
+    if (!result?.note_tweet?.note_tweet_results || localStorage.OTDcollapseLong === "0" && localStorage.OTDenableAutoExpand !== "1") return;
+    const note = parseNoteTweet(result);
+    legacy.full_text = note.text;
+    legacy.entities = note.entities;
+    legacy.display_text_range = undefined;
+}
+
 function parseTweetCard(card) {
     const legacy = card?.legacy;
     if (!legacy) return;
@@ -410,6 +420,7 @@ function parseTweet(res) {
                 result.quoted_status_result.result.core.user_results.result.legacy
             ) {
                 result.legacy.quoted_status = result.quoted_status_result.result.legacy;
+                wholeText(result.legacy.quoted_status, result.quoted_status_result.result);
                 const quotedCard = parseTweetCard(result.quoted_status_result.result.card);
                 if (quotedCard) result.legacy.quoted_status.card = quotedCard;
                 result.legacy.quoted_status.id = +result.legacy.quoted_status.id_str;
@@ -515,12 +526,7 @@ function parseTweet(res) {
             } else {
                 console.warn("No retweeted status", result);
             }
-            if (result.note_tweet && result.note_tweet.note_tweet_results && localStorage.OTDenableAutoExpand === "1") {
-                let note = parseNoteTweet(result);
-                tweet.retweeted_status.full_text = note.text;
-                tweet.retweeted_status.entities = note.entities;
-                tweet.retweeted_status.display_text_range = undefined; // no text range for long tweets
-            }
+            if (tweet.retweeted_status) wholeText(tweet.retweeted_status, result);
         }
     
         if (res.quoted_status_result) {
@@ -549,6 +555,7 @@ function parseTweet(res) {
             rememberCashtags(result);
             if(result && result.legacy) {
                 tweet.quoted_status = result.legacy;
+                wholeText(tweet.quoted_status, result);
                 const quotedCard = parseTweetCard(result.card);
                 if (quotedCard) tweet.quoted_status.card = quotedCard;
                 tweet.quoted_status.id = +tweet.quoted_status.id_str;

@@ -54,17 +54,13 @@ test("foreign tweets and quotes on screen are translated, with a toggle in the a
     expect(first.headers).toMatchObject({ "x-client-transaction-id": "tid:POST:/2/grok/translation.json", "x-csrf-token": "csrf123", "x-client-uuid": "dev-1" });
     expect(second.t - first.t).toBeGreaterThanOrEqual(600);
 
-    // the icon sits between like and the menu, and the row stays on one line
-    const row = await page.evaluate(() => {
-        const ul = document.querySelector("#a100 ul.js-tweet-actions");
-        return {
-            order: [...ul.children].map(li => li.classList.contains("otd-grok-action") ? "GROK" : li.querySelector("a").getAttribute("rel")),
-            title: ul.querySelector(".otd-grok-action a").title,
-            textToggles: document.querySelectorAll("#a100 .otd-grok-toggle").length,
-            lines: new Set([...ul.children].map(li => li.offsetTop)).size,
-        };
-    });
-    expect(row).toEqual({ order: ["reply", "retweet", "favorite", "GROK", "actionsMenu"], title: "Показать оригинал", textToggles: 0, lines: 1 });
+    // a caption under each translation says what it is, the action row stays TweetDeck's
+    const shown = await page.evaluate(() => ({
+        row: [...document.querySelectorAll("#a100 ul.js-tweet-actions > li > a")].map(a => a.getAttribute("rel")),
+        captions: [...document.querySelectorAll("#a100 .otd-grok-toggle")].map(a => [a.previousElementSibling.classList.contains("otd-grok-tr"), a.textContent]),
+    }));
+    const translated = [true, "Переведено Grok · Показать оригинал"];
+    expect(shown).toEqual({ row: ["reply", "retweet", "favorite", "actionsMenu"], captions: [translated, translated] });
 
     expect(await visible(page, "#a100 .js-tweet-text")).toBe(false);
     expect(await visible(page, "#a100 .tweet-body > .otd-grok-tr")).toBe(true);
@@ -78,54 +74,35 @@ test("foreign tweets and quotes on screen are translated, with a toggle in the a
         return [!!tr.querySelector('a[data-user-name="jack"]'), tr.querySelector("a.url-ext")?.textContent, tr.querySelector("a.hashtag")?.textContent, tr.classList.contains("js-tweet-text")];
     })).toEqual([true, "example.com/page", "#news", false]);
 
-    // the icon switches the tweet and its quote to the original and back, without opening the tweet
-    await page.click("#a100 .otd-grok-action a");
+    // the caption switches the tweet and its quote to the original and back, without opening the tweet
+    const caption = page.locator("#a100 .tweet-body > .otd-grok-toggle");
+    await caption.click();
     expect(await visible(page, "#a100 .js-tweet-text")).toBe(true);
     expect(await visible(page, "#q200 .js-quoted-tweet-text")).toBe(true);
-    // the icon is blue while the translation is shown
-    await page.mouse.move(0, 0);
-    const icon = () => page.evaluate(() => getComputedStyle(document.querySelector("#a100 .otd-grok-icon")).color);
-    expect(await page.evaluate(() => [document.querySelector("#a100 .otd-grok-action a").title, window.__articleClicks]))
-        .toEqual(["Показать перевод", 0]);
-    expect(await icon()).not.toBe("rgb(29, 161, 242)");
-    await page.click("#a100 .otd-grok-action a");
+    await expect(caption).toHaveText("Показать перевод");
+    expect(await page.evaluate(() => window.__articleClicks)).toBe(0);
+    await caption.click();
     expect(await visible(page, "#a100 .js-tweet-text")).toBe(false);
     expect(await visible(page, "#q200 .js-quoted-tweet-text")).toBe(false);
-    await page.mouse.move(0, 0);
-    await expect.poll(icon).toBe("rgb(29, 161, 242)");
+    await expect(caption).toHaveText("Переведено Grok · Показать оригинал");
 
-    // only the quote is foreign: the icon toggles the quote, the Russian text stays
-    await page.click("#a104 .otd-grok-action a");
+    // only the quote is foreign: its caption toggles the quote, the Russian text stays
+    await page.click("#a104 .otd-grok-toggle");
     expect(await visible(page, "#q204 .js-quoted-tweet-text")).toBe(true);
     expect(await visible(page, "#a104 > .js-tweet-text")).toBe(true);
-    expect(await page.$("#a101 .otd-grok-action")).toBeNull();
+    expect(await page.$("#a101 .otd-grok-toggle")).toBeNull();
     expect(await page.$("#dm .otd-grok-tr")).toBeNull();
 
-    // the detail view's row gets the icon and stays on one line
-    expect(await page.evaluate(() => {
-        const ul = document.querySelector("#d300 ul.tweet-detail-actions");
-        return [ul.children.length, new Set([...ul.children].map(li => li.offsetTop)).size, !!ul.querySelector(".otd-grok-action")];
-    })).toEqual([5, 1, true]);
-
-    // a quote in the composer has no action row: a text toggle instead
+    // a quote in the composer, without an action row, the same
     expect(await visible(page, "#q400 .otd-grok-toggle")).toBe(true);
     await page.click("#q400 .otd-grok-toggle");
     expect(await visible(page, "#q400 .js-quoted-tweet-text")).toBe(true);
-    expect(await page.textContent("#q400 .otd-grok-toggle")).toBe("Grok · Показать перевод");
-
-    // TweetDeck re-renders the action row: the icon comes back
-    await page.evaluate(() => {
-        const ul = document.querySelector("#a100 ul.js-tweet-actions");
-        const fresh = ul.cloneNode(true);
-        fresh.querySelector(".otd-grok-action").remove();
-        ul.replaceWith(fresh);
-    });
-    await expect.poll(() => page.evaluate(() => document.querySelectorAll("#a100 .otd-grok-action").length)).toBe(1);
+    expect(await page.textContent("#q400 .otd-grok-toggle")).toBe("Показать перевод");
 
     // a tweet scrolled into view is translated too
     await page.evaluate(() => { document.getElementById("col1").scrollTop = 1200; });
     await expect.poll(() => page.evaluate(() => document.querySelector("#a103 .otd-grok-tr")?.textContent), { timeout: 10000 }).toBe("Сегодня хорошая погода");
-    expect(await page.$("#a103 .otd-grok-action")).not.toBeNull();
+    expect(await page.$("#a103 .otd-grok-toggle")).not.toBeNull();
 });
 
 test("paragraphs are kept, with a small gap instead of an empty line", async ({ page }) => {
@@ -207,7 +184,7 @@ test("translations are cached: a re-rendered tweet and a reload need no requests
     const reloaded = await context.newPage();
     await open(reloaded);
     await expect.poll(() => reloaded.evaluate(() => document.querySelector("#a100 .otd-grok-tr")?.textContent)).toMatch(/^Привет/);
-    expect(await reloaded.$("#a100 .otd-grok-action")).not.toBeNull();
+    expect(await reloaded.$("#a100 .otd-grok-toggle")).not.toBeNull();
     expect(await calls(reloaded)).toHaveLength(0);
 });
 
@@ -279,5 +256,5 @@ test("OTDgrokTranslate=0 turns it off", async ({ page }) => {
     await open(page, { storage: { OTDgrokTranslate: "0" } });
     await page.waitForTimeout(2500);
     expect(await calls(page)).toHaveLength(0);
-    expect(await page.$$(".otd-grok-tr, .otd-grok-action")).toHaveLength(0);
+    expect(await page.$$(".otd-grok-tr, .otd-grok-toggle")).toHaveLength(0);
 });

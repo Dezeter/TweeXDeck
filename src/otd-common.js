@@ -57,6 +57,8 @@
             label: { ru: "Непрочитанное в заголовке вкладки: «(3) TweetDeck»", en: "Unread in the tab title: \"(3) TweetDeck\"" } },
         { key: "compactHeaders", storage: "OTDcompactHeaders", section: "columns",
             label: { ru: "Короткие заголовки: «↩ @имя» вместо «Replying to», в широкой колонке — в строке с автором; в уведомлении о своём твите — без своего имени над ним, значок лайка, ретвита или подписки — в колонке аватаров, по центру", en: "Short headers: \"↩ @name\" instead of \"Replying to\", on the author's line in a wide column; a notification of your own tweet without your name over it, the like, retweet or follow icon in the avatars' column, in the middle" } },
+        { key: "collapseLong", storage: "OTDcollapseLong", section: "tweets",
+            label: { ru: "Длинные посты в колонке свёрнуты: первые 12 строк и «Показать ещё»", en: "Long posts collapsed in a column: the first 12 lines and \"Show more\"" } },
         { key: "loadAllReplies", storage: "OTDloadAllReplies", section: "tweets",
             label: { ru: "Загружать все ответы при просмотре твита", en: "Load all replies when viewing a tweet" } },
         { key: "instantReplies", storage: "OTDinstantReplies", section: "tweets",
