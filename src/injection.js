@@ -74,6 +74,7 @@ async function main() {
             load("/src/settings.js"),
             load("/src/palette.js"),
             load("/src/group-notifications.js"),
+            load("/src/ui-words.js"),
             load("/src/side-notifications.js"),
             load("/src/clean-links.js"),
             load("/src/absolute-time.js"),
@@ -142,10 +143,10 @@ async function main() {
 
     let injInt;
     function injectAccount() {
-        if(!document.querySelector('a[data-title="Accounts"]')) return;
+        if(!document.querySelector('a.js-show-drawer[data-drawer="accountSettings"]')) return;
         clearInterval(injInt);
 
-        let accountsBtn = document.querySelector('a[data-title="Accounts"]');
+        let accountsBtn = document.querySelector('a.js-show-drawer[data-drawer="accountSettings"]');
         accountsBtn.addEventListener("click", function() {
             console.log("setting account cookie");
             chrome.runtime.sendMessage({ action: "setcookie" }); 
