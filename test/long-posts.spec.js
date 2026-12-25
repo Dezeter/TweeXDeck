@@ -185,6 +185,11 @@ test("x.com's main.js that can't be read, or without CreateNoteTweet: the post g
     }
 });
 
+test("X refusing a short post with HTTP 200 is an error too, not a post sent", async ({ page }) => {
+    await openSender(page, () => ({ errors: [{ code: 187, message: "Status is a duplicate." }], data: {} }));
+    expect(await send(page, "hi")).toEqual({ status: 403, body: { errors: [{ code: 187, message: "Status is a duplicate." }] } });
+});
+
 test("X refusing a long post is an error for TweetDeck, with X's code and words", async ({ page }) => {
     await openSender(page, () => ({ errors: [{ code: 186, message: "Tweet needs to be a bit shorter." }] }));
     expect(await send(page, LONG)).toEqual({ status: 403, body: { errors: [{ code: 186, message: "Tweet needs to be a bit shorter." }] } });

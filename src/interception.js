@@ -2621,6 +2621,15 @@ const proxyRoutes = [
             document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "request", id: xhr.otdId, method: "POST", url: xhr.modUrl }) }));
             xhr.send(body);
         },
+        // X refuses a post with HTTP 200 and its errors: TweetDeck would take it for sent and throw the text away
+        status: (xhr) => {
+            try {
+                const data = JSON.parse(xhr.responseText);
+                return data.errors?.length && !createdTweet(data) ? 403 : xhr.status;
+            } catch (e) {
+                return xhr.status;
+            }
+        },
         afterRequest: (xhr) => {
             let data;
             try {
@@ -2630,18 +2639,12 @@ const proxyRoutes = [
                 return {};
             }
             const result = createdTweet(data);
+            if (result) return parseTweet(result);
             // X's errors as TweetDeck reads them, v1.1's
-            if (xhr.storage.noteTweet !== undefined && !result) {
-                return { errors: (data?.errors || [{ code: 0, message: "" }]).map(e => ({ code: e.code ?? 0, message: e.message || "" })) };
+            if (xhr.storage.noteTweet !== undefined || data.errors?.length) {
+                return { errors: (data.errors || [{ code: 0, message: "" }]).map(e => ({ code: e.code ?? 0, message: e.message || "" })) };
             }
-            if (data.errors && data.errors[0]) {
-                // X refusing with HTTP 200: TweetDeck gets {} as ever, thread.js X's reason
-                if (!result) document.dispatchEvent(new CustomEvent("otd-tweet-refused", { detail: data.errors[0] }));
-                return {};
-            }
-            if (!result) return {};
-            let tweet = parseTweet(result);
-            return tweet;
+            return {};
         },
     },
     // Retweeting
@@ -3465,6 +3468,7 @@ XMLHttpRequest = function () {
             if (key === "responseText") return this.interceptResponseText(xhr);
             if (key === "readyState" && xhr._readyState) return xhr._readyState;
             if (key === "status" && xhr._status) return xhr._status;
+            if (key === "status" && xhr.proxyRoute?.status && xhr.readyState === 4) return xhr.proxyRoute.status(xhr);
             if (key === "statusText" && (xhr._statusText || xhr._status)) return xhr._statusText ? xhr._statusText : xhr._status+"";
 
             let value = xhr[key];

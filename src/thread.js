@@ -75,7 +75,7 @@
         return response?.status >= 500 || [0, 130, 131].includes(error?.code) ? "" : error?.message || "";
     }
     $(document).on("dataTweetSent", (e, data) => {
-        if(awaited(data)) waiting.done(data.response?.id_str ? { posted: data.response } : { reason: waiting.refused });
+        if(awaited(data)) waiting.done(data.response?.id_str ? { posted: data.response } : { reason: "" });
     });
     $(document).on("dataTweetError", (e, data) => {
         if(awaited(data)) waiting.done({ reason: reasonOf(data.response) });
@@ -83,10 +83,6 @@
     // the post itself on its way, its media up
     $(document).on("uiSendTweet", (e, data) => {
         if(waiting && data?.requestId === waiting.id && !data.files?.length) waiting.wait(TIMEOUT);
-    });
-    // X refusing with HTTP 200, which TweetDeck gets as sent without a post (interception.js)
-    document.addEventListener("otd-tweet-refused", e => {
-        if(waiting) waiting.refused = reasonOf({ errors: [e.detail] });
     });
 
     function post(data) {
@@ -101,7 +97,7 @@
                 waiting = null;
                 resolve(result);
             };
-            waiting = { id: data.requestId, accountKey: data.accountKey, refused: "", wait, done };
+            waiting = { id: data.requestId, accountKey: data.accountKey, wait, done };
             wait(UPLOAD_TIMEOUT);
             try {
                 $(document).trigger("uiSendTweet", data);
