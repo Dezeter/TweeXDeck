@@ -82,11 +82,17 @@ test("foreign tweets and quotes on screen are translated, with a toggle in the a
     await page.click("#a100 .otd-grok-action a");
     expect(await visible(page, "#a100 .js-tweet-text")).toBe(true);
     expect(await visible(page, "#q200 .js-quoted-tweet-text")).toBe(true);
-    expect(await page.evaluate(() => [document.querySelector("#a100 .otd-grok-action a").title, getComputedStyle(document.querySelector("#a100 .otd-grok-icon")).color, window.__articleClicks]))
-        .toEqual(["Показать перевод", "rgb(29, 161, 242)", 0]);
+    // the icon is blue while the translation is shown
+    await page.mouse.move(0, 0);
+    const icon = () => page.evaluate(() => getComputedStyle(document.querySelector("#a100 .otd-grok-icon")).color);
+    expect(await page.evaluate(() => [document.querySelector("#a100 .otd-grok-action a").title, window.__articleClicks]))
+        .toEqual(["Показать перевод", 0]);
+    expect(await icon()).not.toBe("rgb(29, 161, 242)");
     await page.click("#a100 .otd-grok-action a");
     expect(await visible(page, "#a100 .js-tweet-text")).toBe(false);
     expect(await visible(page, "#q200 .js-quoted-tweet-text")).toBe(false);
+    await page.mouse.move(0, 0);
+    await expect.poll(icon).toBe("rgb(29, 161, 242)");
 
     // only the quote is foreign: the icon toggles the quote, the Russian text stays
     await page.click("#a104 .otd-grok-action a");

@@ -865,6 +865,9 @@
         .otd-grok-panel .otd-grok-logo { width: 20px; height: 20px; color: var(--g-accent); }
         .otd-grok-panel .otd-grok-btn { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: 0; padding: 8px; box-sizing: border-box; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--g-dim); cursor: pointer; }
         .otd-grok-panel .otd-grok-btn:hover, .otd-grok-panel .otd-grok-btn[aria-pressed=true] { background: var(--g-soft); color: var(--g-text); }
+        /* TweetDeck's dark theme left a clicked button white (html.dark button:focus) */
+        .otd-grok-panel .otd-grok-btn:focus:not(:hover):not([aria-pressed=true]) { background: none; box-shadow: none; }
+        .otd-grok-panel .otd-grok-btn:focus-visible { outline: 2px solid var(--otd-accent, #1d9bf0); }
 
         .otd-grok-panel .otd-grok-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; overflow-wrap: anywhere; }
         .otd-grok-panel .otd-grok-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; text-align: center; }

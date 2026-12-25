@@ -500,8 +500,12 @@
         .otd-grok-para { display: block; }
         .otd-grok-para + .otd-grok-para { margin-top: 0.45em; }
         .otd-grok-icon svg { display: block; width: 100%; height: 100%; }
-        .otd-grok-original .otd-grok-icon,
+        /* blue while the translation is shown */
+        .otd-grok-translated:not(.otd-grok-original) .otd-grok-action .otd-grok-icon,
         .otd-grok-action > a:hover .otd-grok-icon { color: var(--otd-accent, #1da1f2); }
+        /* a translation is the tweet's text in another language: its size and color */
+        html.otd-comfortable .stream-item .otd-grok-tr.tweet-text, html.otd-comfortable .quoted-tweet .otd-grok-tr { font-size: max(15px, 1rem); }
+        html .stream-item .quoted-tweet .otd-grok-tr { color: var(--otd-text) !important; }
         /* !important: the dark theme repeats every TweetDeck rule under html.dark, which outranks these */
         .tweet-detail-actions.otd-grok-row { display: flex !important; }
         .tweet-detail-actions.otd-grok-row > .tweet-detail-action-item { flex: 1 1 0; width: auto !important; }

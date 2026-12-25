@@ -74,12 +74,17 @@
         }
 
         .js-media:has(> [class^='media-grid-'] > .media-image-container:nth-child(5)) { position: relative; }
-        .otd-carousel-arrow { position: absolute; top: 50%; z-index: 2; width: 32px; height: 32px; margin-top: -16px; padding: 0; border: 0; border-radius: 50%; background: rgba(15, 20, 25, .75); color: #fff; font-size: 20px; line-height: 30px; text-align: center; cursor: pointer; opacity: 0; transition: opacity .12s; }
+        /* the class with its box's: TweetDeck's dark theme styles every button (html.dark button), which took the
+           arrow's place and look */
+        .js-media > .otd-carousel-arrow, .js-media > .otd-carousel-arrow:is(:hover, :focus, :active) { position: absolute; top: 50%; z-index: 2; width: 32px; height: 32px; margin-top: -16px; padding: 0; border: 0; border-radius: 50%; background: rgba(15, 20, 25, .75); box-shadow: none; color: #fff; font-size: 20px; line-height: 30px; text-align: center; cursor: pointer; }
+        .js-media > .otd-carousel-arrow { opacity: 0; transition: opacity .12s; }
+        .js-media > .otd-carousel-arrow:is(:hover, :focus-visible) { background: rgba(15, 20, 25, .92); }
+        .js-media > .otd-carousel-arrow:focus-visible { outline: 2px solid var(--otd-accent, #1d9bf0); outline-offset: 2px; }
         .otd-carousel-arrow.is-prev { left: 8px; }
         .otd-carousel-arrow.is-next { right: 8px; }
         .otd-carousel-arrow.is-prev::before { content: "‹"; }
         .otd-carousel-arrow.is-next::before { content: "›"; }
-        .js-media:hover > .otd-carousel-arrow, .otd-carousel-arrow:focus-visible { opacity: 1; }
-        .otd-carousel-arrow[hidden], :is(.otd-has-thumb, .otd-quote-thumb) > .js-media > .otd-carousel-arrow { display: none; }
+        .js-media:hover > .otd-carousel-arrow, .js-media > .otd-carousel-arrow:focus-visible { opacity: 1; }
+        .js-media > .otd-carousel-arrow[hidden], :is(.otd-has-thumb, .otd-quote-thumb) > .js-media > .otd-carousel-arrow { display: none; }
     `);
 })();

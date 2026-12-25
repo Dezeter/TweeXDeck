@@ -70,6 +70,29 @@
         for(const text of document.querySelectorAll(":is(.js-tweet-text, .js-quoted-tweet-text).with-linebreaks:not([data-otd-paras])")) paragraphs(text);
     });
 
+    // Layout of a column's tweet and header that holds with the look on or off
+    OTD.addStyle(`
+        /* the buttons under a tweet in one line: TweetDeck floats them, and with the extension's the last went to a
+           line of its own in a narrow column. Nothing hidden; they wrap only where they can't fit at all */
+        .stream-item:not(.message-stream-item) ul.js-tweet-actions { display: flex; flex-wrap: wrap; float: none; row-gap: 4px; column-gap: 10px; }
+        body.is-medium-columns .stream-item:not(.message-stream-item) ul.js-tweet-actions { column-gap: 8px; }
+        body.is-narrow-columns .stream-item:not(.message-stream-item) ul.js-tweet-actions { column-gap: 4px; }
+        body.is-medium-columns .stream-item:not(.message-stream-item) ul.js-tweet-actions:has(> .otd-row-action) { column-gap: 5px; }
+        body.is-narrow-columns .stream-item:not(.message-stream-item) ul.js-tweet-actions:has(> .otd-row-action) { column-gap: 1px; }
+        .stream-item:not(.message-stream-item) ul.js-tweet-actions > li { flex: none; float: none !important; margin: 0 !important; }
+        /* a column's name and account in one line, the account cut first: wrapped, it went to a line out of sight,
+           in a notifications column the button of its settings too */
+        .column-header .column-header-title { flex-wrap: nowrap !important; min-width: 0; overflow: hidden; white-space: nowrap; }
+        .column-header .column-header-title > .column-heading { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .column-header .column-header-title > .attribution { flex: 0 1000 auto; min-width: 4.5em; margin-left: 5px; overflow: hidden; text-overflow: ellipsis; }
+        .column-header .column-header-links { flex: none; }
+        /* a long name is cut, the badge and the @name after it stay */
+        .stream-item .tweet-header .account-link > .nbfc > .account-inline { display: flex !important; align-items: baseline; min-width: 0; }
+        .stream-item .tweet-header .account-inline > .fullname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .stream-item .tweet-header .account-inline > :is(.sprite-verified-mini, .icon) { flex: none; }
+        .stream-item .tweet-header .account-inline > .username { flex: 0 1000 auto; min-width: 3.5em; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    `);
+
     OTD.addStyle(`
         html.otd-modern:not(.dark) .txt-mute,
         html.otd-modern:not(.dark) .txt-mute a:not(:hover):not(:focus),

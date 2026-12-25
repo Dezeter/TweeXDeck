@@ -110,7 +110,10 @@
 
         ${IN} > .compose-text-container { order: 5; margin: 0 !important; padding: 6px 0 4px !important; border-radius: 0; background: transparent !important; box-shadow: none !important; }
         ${IN} textarea.compose-text { height: 150px; min-height: 120px; max-height: 45vh; padding: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--otd-text, #0f1419) !important; font-size: 18px !important; line-height: 1.35; }
-        @supports (field-sizing: content) { ${IN} textarea.compose-text { height: auto; field-sizing: content; } }
+        /* TweetDeck sets the box's height itself, over ours: a long post's start went out of sight */
+        @supports (field-sizing: content) { ${IN} textarea.compose-text { height: auto !important; field-sizing: content; } }
+        /* the emoji and GIF pickers in a low window, not under "Stay open" */
+        html .drawer .otd-compose-panel .otd-picker-body { height: clamp(120px, calc(100vh - 480px), 260px) !important; }
         ${IN} textarea.compose-text::placeholder { color: var(--otd-text-3, #8899a6); }
 
         ${IN} > .js-media-added { order: 6; }

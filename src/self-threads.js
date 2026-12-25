@@ -107,6 +107,8 @@
 
     OTD.addStyle(`
         .otd-thread-down, .otd-thread-up { position: relative; }
+        /* no line between a thread's tweets across the line that joins them */
+        html .js-stream-item.stream-item.otd-thread-down { border-bottom-color: transparent !important; }
         .otd-thread-line { position: absolute; width: 2px; border-radius: 1px; background: rgba(136, 153, 166, .5); pointer-events: none; }
         .otd-thread-continues .js-show-this-thread { display: none !important; }
         .js-chirp-container.otd-threads-oldest-first { display: flex; flex-direction: column; }

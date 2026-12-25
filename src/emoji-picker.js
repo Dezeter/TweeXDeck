@@ -145,6 +145,8 @@
         .otd-emoji-panel .otd-emoji { height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; font-size: 22px; line-height: 34px; cursor: pointer; }
         .otd-emoji-panel .otd-emoji, .otd-emoji-panel .otd-emoji-tab { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
         .otd-emoji-panel .otd-emoji:hover, .otd-emoji-panel .otd-emoji-tab:hover { background: rgba(29, 161, 242, .15); }
+        /* TweetDeck's dark theme left a clicked tab white (html.dark button:focus) */
+        html body .otd-emoji-panel .otd-emoji-tab:focus:not(:focus-visible) { box-shadow: none; border-color: transparent; }
         .otd-emoji-panel [hidden] { display: none; }
     `);
 })();

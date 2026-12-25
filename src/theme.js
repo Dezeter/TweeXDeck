@@ -297,6 +297,43 @@
         html:not(.dark) .compose .btn-on-blue :is(.Icon, .icon) { color: var(--otd-text-2) !important; }
         html:not(.dark) .compose :is(.compose-text-container, .compose-message-recipient-input-container) { box-shadow: inset 0 0 0 1px var(--otd-line); }
         html:not(.dark) .compose .antiscroll-scrollbar { background: var(--otd-scroll) !important; }
+
+        /* a profile card's name, @name and badge are on its banner, where the tweets' dark text isn't read */
+        html body div.prf .prf-header :is(.fullname, .username, .sprite-verified) { color: #fff !important; }
+        /* the @name suggestions and the list dialogs in the dark theme, which TweetDeck leaves white; the suggestion
+           picked white on its blue in both themes */
+        html.dark :is(.typeahead, .lst-modal) { background: var(--otd-raised-solid) !important; color: var(--otd-text) !important; border-color: var(--otd-line) !important; }
+        html.dark .typeahead .typeahead-item { border-color: var(--otd-line) !important; }
+        html body .typeahead li.s-selected :is(.fullname, .username) { color: #fff !important; }
+        /* replying in a column, and the reply in the composer's drawer, in the dark theme */
+        html.dark .inline-reply { background-color: var(--otd-raised-solid) !important; color: var(--otd-text) !important; }
+        html.dark .inline-reply .compose-text-container { background-color: var(--otd-panel) !important; box-shadow: inset 0 0 0 1px var(--otd-line); }
+        html.dark .inline-reply textarea.compose-text { background: transparent !important; color: var(--otd-text) !important; }
+        html.dark .inline-reply .js-account-safeguard-checkbox label { color: var(--otd-text-2); }
+        html.dark .drawer .replyto-caret { display: none !important; }
+        html.dark .drawer :is(.compose-reply-tweet-remove, .compose-reply-tweet-remove .icon) { color: var(--otd-text-2) !important; }
+
+        /* the date picker of a scheduled post: its days higher, "Remove" without a red fill, dark in the dark theme */
+        .js-schedule-datepicker-holder #calweeks a { height: 28px !important; line-height: 28px !important; }
+        .js-schedule-datepicker-holder .js-remove { background: transparent !important; box-shadow: none !important; color: #f4212e !important; border: 0 !important; }
+        .js-schedule-datepicker-holder :is(#calroot, #calbody, #calweeks, .calweek, #calendar, .cal) { height: auto !important; }
+        .js-schedule-datepicker-holder #calweeks a:is(.calsel, .calfocus) { color: #fff !important; }
+        html.dark .js-schedule-datepicker-holder .popover { background: var(--otd-raised-solid) !important; color: var(--otd-text) !important; box-shadow: 0 0 0 1px var(--otd-line), 0 8px 24px rgba(0, 0, 0, .5); }
+        html.dark .js-schedule-datepicker-holder :is(#caltitle, #caldays span, header span) { color: var(--otd-text) !important; }
+        html.dark .js-schedule-datepicker-holder :is(input, #amPm) { background: var(--otd-panel) !important; color: var(--otd-text) !important; border-color: var(--otd-line) !important; }
+        html.dark .js-schedule-datepicker-holder :is(#calbody, #calweeks, #calweeks a) { background: transparent !important; }
+        html.dark .js-schedule-datepicker-holder #calweeks a { color: var(--otd-text) !important; }
+        html.dark .js-schedule-datepicker-holder #calweeks a:is(.caldisabled, .caloff, .calpast) { color: var(--otd-text-3) !important; opacity: .55; }
+        html.dark .js-schedule-datepicker-holder #calweeks a:is(.calsel, .calfocus) { background: var(--otd-accent-fill) !important; color: #fff !important; opacity: 1; }
+        html.dark .js-schedule-datepicker-holder :is(#prev-month, #next-month), html.dark .js-schedule-datepicker-holder :is(#prev-month, #next-month):is(:hover, :focus) { background: transparent !important; border: 1px solid var(--otd-line) !important; box-shadow: none !important; }
+
+        /* the column names in the left bar, pale on the light theme's grey */
+        html:not(.dark) .column-nav-link { color: var(--otd-text-2) !important; }
+        /* hints in empty boxes, a shade darker */
+        :is(.otd-grok-panel, #otd-palette, .otd-compose-panel) :is(input, textarea)::placeholder,
+        .drawer textarea.js-compose-text::placeholder { color: var(--otd-text-3) !important; opacity: 1; }
+        /* under an opened tweet's replies the column's color, not another one */
+        .column .scroll-conversation { background: var(--otd-panel) !important; }
     `);
     layout.id = "otd-calm-look";
 

@@ -243,8 +243,10 @@
         .column-header .otd-side-undock { --otd-side-icon: ${UNDOCK_ICON}; }
         .column-header .otd-side-close { --otd-side-icon: ${CLOSE_ICON}; }
         /* in its column the button that sends it to the side, on the side the ones that bring it back and close */
-        .column-header .otd-side-undock, .column-header .otd-side-close, .otd-docked .column-header .otd-side-dock { display: none; }
-        .otd-docked .column-header .otd-side-undock, .otd-docked .column-header .otd-side-close { display: inline-block; }
+        .column-header .otd-side-btn.otd-side-undock, .column-header .otd-side-btn.otd-side-close, .otd-docked .column-header .otd-side-btn.otd-side-dock { display: none; }
+        .otd-docked .column-header .otd-side-btn.otd-side-undock, .otd-docked .column-header .otd-side-btn.otd-side-close { display: inline-block; }
+        /* on the dark theme the panel is the columns' color: an edge and a deeper shade set it apart */
+        html.dark.otd-side.otd-side-open .app-columns > .js-column.otd-docked { box-shadow: 1px 0 0 rgba(255, 255, 255, .16), 24px 0 48px 8px rgba(0, 0, 0, .7); }
     `);
 
     OTD.watch(sync);
