@@ -483,9 +483,11 @@ test("pasted, dropped, a GIF picked and \"Add image\" go to the post they're for
         const transfer = new DataTransfer();
         transfer.items.add(new File([Uint8Array.from(atob(png), c => c.charCodeAt(0))], "a.png", { type: "image/png" }));
         const area = document.querySelectorAll(".otd-thread-text")[i];
-        if(kind === "paste") area.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }));
-        else if(kind === "drop") area.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true }));
-        else return OTD.attachFiles(area, [...transfer.files]);
+        if(kind === "gif") return OTD.attachFiles(area, [...transfer.files]);
+        // Firefox drops files given to the events' constructors, so they're set on an event as a real one has them
+        const event = new Event(kind, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, kind === "paste" ? "clipboardData" : "dataTransfer", { value: transfer });
+        area.dispatchEvent(event);
     }, [i, kind, PNG]);
     await give(0, "paste");
     await expect(pictures(page, 0)).toHaveCount(1);
