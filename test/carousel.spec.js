@@ -68,8 +68,19 @@ test("five photos and more: each shown, in a row to scroll through with its arro
     await next.click();
     await expect.poll(at).toBeGreaterThan(100);
     await expect(prev).toBeVisible();
-    await next.click();
-    await expect(next).toBeHidden();
+    // the next click once the row is at rest: made on its way there, Firefox doesn't always get to the end by it
+    const rest = await row.evaluate(e => new Promise(resolve => {
+        let last = -1, same = 0;
+        const tick = () => {
+            same = e.scrollLeft === last ? same + 1 : 0;
+            last = e.scrollLeft;
+            if(same < 10) return requestAnimationFrame(tick);
+            resolve(Math.round(last));
+        };
+        tick();
+    }));
+    if(await next.isVisible()) await next.click();
+    await expect(next, `the row was at rest at ${rest}`).toBeHidden();
     await expect(past).not.toHaveAttribute("data-otd-past", /./);
     await prev.click();
     await expect(next).toBeVisible();
