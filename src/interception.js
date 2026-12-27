@@ -246,7 +246,9 @@ function rememberCashtags(result) {
     const before = smartCashtags.get(id);
     let tags = [...(note?.entity_set?.smarttags || []), ...(result.legacy?.entities?.smarttags || [])]
         .filter(tag => tag?.tag?.rest_id && typeof tag.text === "string" && tag.text)
-        .map(tag => ({ id: String(tag.tag.rest_id), text: tag.text, name: String(tag.tag.info?.info?.name || ""), ticker: String(tag.tag.info?.info?.ticker || "") }));
+        .map(tag => ({ id: String(tag.tag.rest_id), text: tag.text, name: String(tag.tag.info?.info?.name || ""), ticker: String(tag.tag.info?.info?.ticker || "") }))
+        // a long post's entities are its note's, once its text is put in whole
+        .filter((tag, i, all) => all.findIndex(other => other.id === tag.id && other.text === tag.text) === i);
     let attached = Array.isArray(result.cashtag_attachments) ? result.cashtag_attachments.map(a => a?.rest_id).filter(Boolean).map(String) : null;
     if (!tags.length && !attached) return;
     if (!tags.length) tags = before?.tags || [];
@@ -254,6 +256,16 @@ function rememberCashtags(result) {
     smartCashtags.delete(id);
     smartCashtags.set(id, { attached, tags });
     if (smartCashtags.size > 3000) smartCashtags.delete(smartCashtags.keys().next().value);
+}
+
+// the whole text of a long post in a retweet and a quote too, which have it cut at 280: long-posts.js collapses it in a
+// column. Without that, only with TweetDeck's "auto expand", for a retweet
+function wholeText(legacy, result) {
+    if (!result?.note_tweet?.note_tweet_results || localStorage.OTDcollapseLong === "0" && localStorage.OTDenableAutoExpand !== "1") return;
+    const note = parseNoteTweet(result);
+    legacy.full_text = note.text;
+    legacy.entities = note.entities;
+    legacy.display_text_range = undefined;
 }
 
 function parseTweetCard(card) {
@@ -410,6 +422,7 @@ function parseTweet(res) {
                 result.quoted_status_result.result.core.user_results.result.legacy
             ) {
                 result.legacy.quoted_status = result.quoted_status_result.result.legacy;
+                wholeText(result.legacy.quoted_status, result.quoted_status_result.result);
                 const quotedCard = parseTweetCard(result.quoted_status_result.result.card);
                 if (quotedCard) result.legacy.quoted_status.card = quotedCard;
                 result.legacy.quoted_status.id = +result.legacy.quoted_status.id_str;
@@ -515,12 +528,7 @@ function parseTweet(res) {
             } else {
                 console.warn("No retweeted status", result);
             }
-            if (result.note_tweet && result.note_tweet.note_tweet_results && localStorage.OTDenableAutoExpand === "1") {
-                let note = parseNoteTweet(result);
-                tweet.retweeted_status.full_text = note.text;
-                tweet.retweeted_status.entities = note.entities;
-                tweet.retweeted_status.display_text_range = undefined; // no text range for long tweets
-            }
+            if (tweet.retweeted_status) wholeText(tweet.retweeted_status, result);
         }
     
         if (res.quoted_status_result) {
@@ -549,6 +557,7 @@ function parseTweet(res) {
             rememberCashtags(result);
             if(result && result.legacy) {
                 tweet.quoted_status = result.legacy;
+                wholeText(tweet.quoted_status, result);
                 const quotedCard = parseTweetCard(result.card);
                 if (quotedCard) tweet.quoted_status.card = quotedCard;
                 tweet.quoted_status.id = +tweet.quoted_status.id_str;
@@ -1923,6 +1932,8 @@ const proxyRoutes = [
                 return xhr.storage.notifications;
             }
             try {
+                // X refusing (the report has its status and code): nothing to parse
+                if (xhr.status >= 400) return [];
                 const response = JSON.parse(xhr.responseText);
                 const entries = response.timeline.instructions.find((i) => i.addEntries).addEntries.entries;
                 const go = response.globalObjects;
@@ -2612,6 +2623,15 @@ const proxyRoutes = [
             document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "request", id: xhr.otdId, method: "POST", url: xhr.modUrl }) }));
             xhr.send(body);
         },
+        // X refuses a post with HTTP 200 and its errors: TweetDeck would take it for sent and throw the text away
+        status: (xhr) => {
+            try {
+                const data = JSON.parse(xhr.responseText);
+                return data.errors?.length && !createdTweet(data) ? 403 : xhr.status;
+            } catch (e) {
+                return xhr.status;
+            }
+        },
         afterRequest: (xhr) => {
             let data;
             try {
@@ -2621,16 +2641,12 @@ const proxyRoutes = [
                 return {};
             }
             const result = createdTweet(data);
+            if (result) return parseTweet(result);
             // X's errors as TweetDeck reads them, v1.1's
-            if (xhr.storage.noteTweet !== undefined && !result) {
-                return { errors: (data?.errors || [{ code: 0, message: "" }]).map(e => ({ code: e.code ?? 0, message: e.message || "" })) };
+            if (xhr.storage.noteTweet !== undefined || data.errors?.length) {
+                return { errors: (data.errors || [{ code: 0, message: "" }]).map(e => ({ code: e.code ?? 0, message: e.message || "" })) };
             }
-            if (data.errors && data.errors[0]) {
-                return {};
-            }
-            if (!result) return {};
-            let tweet = parseTweet(result);
-            return tweet;
+            return {};
         },
     },
     // Retweeting
@@ -3368,11 +3384,16 @@ XMLHttpRequest = function () {
             if (/^https:\/\/([a-z]+\.)?(x|twitter)\.com\//.test(url)) {
                 this.otdId = ++otdRequests;
                 this.addEventListener("loadend", () => {
-                    document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "response", id: this.otdId, method, url: String(url).split("?")[0], status: this.status }) }));
                     let body = "";
                     try {
                         if (this.status >= 400 || this.status === 200) body = String(this.responseText || "").slice(0, 4000);
                     } catch (e) {}
+                    // X's codes of its errors, numbers only, for the report to say why it refused
+                    let codes = "";
+                    try {
+                        if (this.status >= 400) codes = JSON.parse(body).errors.map(e => Number(e.code)).filter(Boolean).slice(0, 3).join(", ");
+                    } catch (e) {}
+                    document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "response", id: this.otdId, method, url: String(url).split("?")[0], status: this.status, codes }) }));
                     otdAccountAccess(this.status, this.responseURL, body);
                 });
             }
@@ -3454,6 +3475,7 @@ XMLHttpRequest = function () {
             if (key === "responseText") return this.interceptResponseText(xhr);
             if (key === "readyState" && xhr._readyState) return xhr._readyState;
             if (key === "status" && xhr._status) return xhr._status;
+            if (key === "status" && xhr.proxyRoute?.status && xhr.readyState === 4) return xhr.proxyRoute.status(xhr);
             if (key === "statusText" && (xhr._statusText || xhr._status)) return xhr._statusText ? xhr._statusText : xhr._status+"";
 
             let value = xhr[key];

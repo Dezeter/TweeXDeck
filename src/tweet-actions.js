@@ -6,13 +6,15 @@
 // - "Redraft" for your own tweet (switch "redraft"): deletes it and opens it in the tweet box as it was, with
 //   its media, the tweet it replied to and the one it quoted, to be corrected and sent again;
 // - "Mute" and "Block" buttons under other people's tweets (switch "rowMuteBlock", off by default).
+// With "modernLook" what's seldom used there (embed, email, "Tweet to", muting a hashtag or a source) is under
+// "More…" at the menu's end, so the menu is short.
 // Loaded by injection.js after otd-common.js.
 (() => {
     if(typeof window.TD?.mustaches?.["menus/actions.mustache"] !== "string") return;
 
     const LABEL = OTD.label({
         ru: {
-            copyLinks: "Скопировать ссылки на медиа", copied: "Ссылки на медиа скопированы", copyFailed: "Не получилось скопировать ссылки",
+            more: "Ещё…", copyLinks: "Скопировать ссылки на медиа", copied: "Ссылки на медиа скопированы", copyFailed: "Не получилось скопировать ссылки",
             mute: "Игнорировать", muteSource: "Игнорировать твиты из", muted: value => `Твиты с «${value}» скрыты`, mutedAlready: value => `«${value}» уже в списке игнорируемого`,
             redraft: "Переписать", redraftConfirm: "Твит будет удалён, а его текст и медиа откроются в окне твита, чтобы исправить и отправить заново. Продолжить?",
             redraftFailed: "Не получилось забрать медиа твита, он не удалён",
@@ -20,7 +22,7 @@
             block: "Заблокировать", muteUser: name => `Игнорировать @${name}?`, blockUser: name => `Заблокировать @${name}?`,
         },
         en: {
-            copyLinks: "Copy links to media", copied: "Links to media copied", copyFailed: "Couldn't copy the links",
+            more: "More…", copyLinks: "Copy links to media", copied: "Links to media copied", copyFailed: "Couldn't copy the links",
             mute: "Mute", muteSource: "Mute tweets from", muted: value => `Tweets with "${value}" are muted`, mutedAlready: value => `"${value}" is already muted`,
             redraft: "Redraft", redraftConfirm: "The tweet will be deleted and its text and media will open in the tweet box, to be corrected and sent again. Go on?",
             redraftFailed: "Couldn't get the tweet's media, it wasn't deleted",
@@ -38,6 +40,8 @@
     const MENU = "menus/actions.mustache";
     const item = (action, text, attrs = "") => `<li class="is-selectable"><a href="#" class="txt-ellipsis" data-otd-action="${action}"${attrs}>${text}</a></li>`;
     const actions = {};
+    const short = OTD.isOn("modernLook");
+    let mutes = "";
 
     if(OTD.isOn("copyMediaLinks")) {
         addToTemplate(MENU, '<li class="is-selectable"><a href="#" data-action="reference-to">{{_i}}Copy link to this Tweet{{/i}}</a></li>',
@@ -54,11 +58,11 @@
 
     if(OTD.isOn("muteFromMenu")) {
         // with "Mute @user", which is there for other people's tweets
-        addToTemplate(MENU, '{{#isMuted}} <li class="is-selectable"><a href="#" data-action="unmute" class="txt-ellipsis">{{_i}}Unmute @{{screenName}}{{/i}}</a></li> {{/isMuted}}',
-            "{{#chirp}}" +
+        mutes = "{{#chirp}}" +
             `{{#entities.hashtags}}${item("mute-hashtag", `${LABEL.mute} #{{text}}`, ' data-otd-value="#{{text}}"')}{{/entities.hashtags}}` +
             `{{#sourceNoHTML}}${item("mute-source", `${LABEL.muteSource} «{{sourceNoHTML}}»`, ' data-otd-value="{{sourceNoHTML}}"')}{{/sourceNoHTML}}` +
-            "{{/chirp}}");
+            "{{/chirp}}";
+        if(!short) addToTemplate(MENU, '{{#isMuted}} <li class="is-selectable"><a href="#" data-action="unmute" class="txt-ellipsis">{{_i}}Unmute @{{screenName}}{{/i}}</a></li> {{/isMuted}}', mutes);
         // TweetDeck keeps mutes in lower case and compares them so
         const mute = (type, value) => {
             const filters = TD.controller.filterManager;
@@ -175,9 +179,45 @@
         };
     }
 
+    // What's seldom used goes under "More…" at the end of a tweet's menu; a profile's menu has none of it
+    if(short) {
+        const EMBED = '<li class="is-selectable"><a href="#" data-action="embed">{{_i}}Embed this Tweet{{/i}}</a></li>';
+        const EMAIL = '<li class="is-selectable"><a href="#" data-action="email">{{_i}}Share via Email{{/i}}</a></li>';
+        const TWEET_TO = '<li class="is-selectable"><a href="#" data-action="mention" class="txt-ellipsis">{{_i}}Tweet to @{{screenName}}{{/i}}</a></li>';
+        const template = TD.mustaches[MENU];
+        if([EMBED, EMAIL, TWEET_TO].every(piece => template.includes(piece)) && /<\/ul>\s*$/.test(template)) {
+            const extra = html => html.replaceAll('class="is-selectable"', 'class="is-selectable otd-menu-extra"');
+            TD.mustaches[MENU] = template.replace(EMBED, "").replace(EMAIL, "").replace(TWEET_TO, `{{^chirp}}${TWEET_TO}{{/chirp}}`)
+                .replace(/<\/ul>\s*$/, () => `{{#chirp}}<li class="is-selectable otd-menu-more"><a href="#" data-action="otd-more">${LABEL.more}</a></li>` +
+                    `{{#user}}{{^isProtected}}${extra(EMBED)}${extra(EMAIL)}{{/isProtected}}{{/user}}{{/chirp}}` +
+                    `{{#user}}{{#chirp}}${extra(TWEET_TO)}{{/chirp}}{{^isMe}}${extra(mutes)}{{/isMe}}{{/user}} </ul>`);
+            OTD.addStyle(`.dropdown-menu ul:not(.otd-menu-open) > .otd-menu-extra, .dropdown-menu ul.otd-menu-open > .otd-menu-more { display: none; }`);
+            // the arrows pass by what's hidden there
+            const $ = OTD.jQuery();
+            $?.(document).on("uiKeyDown.otd-menu uiKeyUp.otd-menu", e => setTimeout(() => {
+                if(document.querySelector(".dropdown-menu ul:not(.otd-menu-open) > .otd-menu-extra.is-selected")) $(e.target).trigger(e.type);
+            }));
+        } else {
+            console.warn(`[otd-actions] ${MENU} has changed`);
+            if(mutes) addToTemplate(MENU, '{{#isMuted}} <li class="is-selectable"><a href="#" data-action="unmute" class="txt-ellipsis">{{_i}}Unmute @{{screenName}}{{/i}}</a></li> {{/isMuted}}', mutes);
+        }
+    }
+
     // Menu items are for the tweet whose menu is open; TweetDeck closes the menu after the click as usual.
     // Buttons under a tweet are for that tweet, and the click goes no further, or it would open the tweet.
     document.addEventListener("click", e => {
+        const more = e.target.closest?.('[data-action="otd-more"]');
+        if(more) {
+            // the menu stays open, and in the window as it grows
+            e.preventDefault();
+            e.stopPropagation();
+            const list = more.closest("ul");
+            list.classList.add("otd-menu-open");
+            const menu = list.closest(".dropdown-menu") || list;
+            const over = menu.getBoundingClientRect().bottom - innerHeight + 8;
+            if(over > 0) menu.style.marginTop = `${(parseFloat(getComputedStyle(menu).marginTop) || 0) - over}px`;
+            return;
+        }
         const link = e.target.closest?.("[data-otd-action]");
         const action = link && actions[link.dataset.otdAction];
         if(!action) return;

@@ -119,7 +119,8 @@
                 const blob = await res.blob();
                 const type = blob.type.startsWith("image/") ? blob.type : "image/gif";
                 const file = new File([blob], `gif.${type.split("/")[1]}`, { type });
-                const box = composer.querySelector("textarea.js-compose-text");
+                // a thread's added post when it was the one typed in last (thread.js)
+                const box = composer.querySelector("textarea[data-otd-target]") || composer.querySelector("textarea.js-compose-text");
                 if(!box || !OTD.attachFiles(box, [file])) throw new Error("no upload input");
                 panel.hidden = true;
             } catch(e) {

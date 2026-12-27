@@ -2,6 +2,7 @@
 // what's new, slides it out over the columns, and back. It stays TweetDeck's own column, filled and updated as before,
 // only drawn beside the left menu instead of among the others, until "back to the columns" in its header; a column's
 // header has the button to send it to the side too. Closed by the button again, Esc or a click on another column.
+// While the column stands in the row its icon is in the left menu already, and "Notifications" isn't there twice.
 // Loaded by injection.js after otd-common.js. Switch "sideNotifications".
 (() => {
     if(!OTD.isOn("sideNotifications")) return;
@@ -37,7 +38,14 @@
         nav?.classList.toggle("is-selected", open);
         nav?.setAttribute("aria-expanded", String(open));
         count();
+        // the Grok panel closes where the two would overlap (grok-chat.js)
+        if(open) document.dispatchEvent(new CustomEvent("otd-panel-shown", { detail: "side" }));
     }
+    document.addEventListener("otd-panel-shown", e => {
+        const grok = document.querySelector(".otd-grok-panel:not([hidden])");
+        if(e.detail !== "grok" || !open || !grok) return;
+        if(columns().some(column => column.getBoundingClientRect().right + 24 > grok.getBoundingClientRect().left + 1)) setOpen(false);
+    });
 
     function setDocked(value) {
         if(value) localStorage[DOCK] = "1";
@@ -150,6 +158,8 @@
         const list = columns();
         const on = docked();
         document.documentElement.classList.toggle("otd-side", on && list.length > 0);
+        // more columns on the side are narrower, all of them in the window
+        document.documentElement.style.setProperty("--otd-side-count", list.length || 1);
         list.forEach((column, i) => {
             column.classList.toggle("otd-docked", on);
             column.style.setProperty("--otd-slot", i);
@@ -159,6 +169,9 @@
         const hidden = new Set(on ? list.map(column => column.dataset.column) : []);
         for(const item of document.querySelectorAll(".js-column-nav-list li[data-column]")) item.classList.toggle("otd-docked-nav", hidden.has(item.dataset.column));
         addNav();
+        const nav = document.querySelector(".otd-notif-nav");
+        const inRow = list.length > 0 && !on;
+        if(nav && nav.hidden !== inRow) nav.hidden = inRow;
         if(wanted && on && list.length) {
             wanted = 0;
             setOpen(true);
@@ -212,7 +225,7 @@
     const CLOSE_ICON = icon("<path d='M18 6 6 18'/><path d='m6 6 12 12'/>");
 
     OTD.addStyle(`
-        html { --otd-side-width: min(380px, calc(100vw - 80px)); }
+        html { --otd-side-width: min(380px, calc((100vw - 80px) / var(--otd-side-count, 1))); }
         /* the panel is fixed to the columns' part of the window, which TweetDeck moves for its drawers */
         html.otd-side .app-content { will-change: transform; }
         html.otd-side .app-columns { transform: none !important; }
@@ -243,8 +256,10 @@
         .column-header .otd-side-undock { --otd-side-icon: ${UNDOCK_ICON}; }
         .column-header .otd-side-close { --otd-side-icon: ${CLOSE_ICON}; }
         /* in its column the button that sends it to the side, on the side the ones that bring it back and close */
-        .column-header .otd-side-undock, .column-header .otd-side-close, .otd-docked .column-header .otd-side-dock { display: none; }
-        .otd-docked .column-header .otd-side-undock, .otd-docked .column-header .otd-side-close { display: inline-block; }
+        .column-header .otd-side-btn.otd-side-undock, .column-header .otd-side-btn.otd-side-close, .otd-docked .column-header .otd-side-btn.otd-side-dock { display: none; }
+        .otd-docked .column-header .otd-side-btn.otd-side-undock, .otd-docked .column-header .otd-side-btn.otd-side-close { display: inline-block; }
+        /* on the dark theme the panel is the columns' color: an edge and a deeper shade set it apart */
+        html.dark.otd-side.otd-side-open .app-columns > .js-column.otd-docked { box-shadow: 1px 0 0 rgba(255, 255, 255, .16), 24px 0 48px 8px rgba(0, 0, 0, .7); }
     `);
 
     OTD.watch(sync);

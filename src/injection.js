@@ -35,6 +35,8 @@ async function main() {
 
     let html = await load('/files/index.html');
     document.documentElement.innerHTML = html;
+    // a dark loading screen for a dark TweetDeck, as theme.js saw it last
+    if(localStorage.OTDdarkPage === "1") document.documentElement.classList.add("otd-dark-loading");
     otdDiagnostic({ kind: "step", step: "page" });
     // for the settings tab, which runs in the page and can't read the manifest itself in Firefox
     let manifest = await fetch(chrome.runtime.getURL('/manifest.json')).then(r => r.json()).catch(() => null);
@@ -72,6 +74,7 @@ async function main() {
             load("/src/settings.js"),
             load("/src/palette.js"),
             load("/src/group-notifications.js"),
+            load("/src/ui-words.js"),
             load("/src/side-notifications.js"),
             load("/src/clean-links.js"),
             load("/src/absolute-time.js"),
@@ -92,6 +95,7 @@ async function main() {
             load("/src/typeahead.js"),
             load("/src/modern-composer.js"),
             load("/src/long-posts.js"),
+            load("/src/thread.js"),
             load("/src/tweet-actions.js"),
         ]);
 
@@ -140,10 +144,10 @@ async function main() {
 
     let injInt;
     function injectAccount() {
-        if(!document.querySelector('a[data-title="Accounts"]')) return;
+        if(!document.querySelector('a.js-show-drawer[data-drawer="accountSettings"]')) return;
         clearInterval(injInt);
 
-        let accountsBtn = document.querySelector('a[data-title="Accounts"]');
+        let accountsBtn = document.querySelector('a.js-show-drawer[data-drawer="accountSettings"]');
         accountsBtn.addEventListener("click", function() {
             console.log("setting account cookie");
             chrome.runtime.sendMessage({ action: "setcookie" }); 

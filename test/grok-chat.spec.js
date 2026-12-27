@@ -92,6 +92,12 @@ test("\"Ask Grok\" under a tweet explains it at once: the tweet goes with the qu
         return { order: [...ul.children].map(li => li.classList.contains("otd-grok-ask") ? "GROK" : li.querySelector("a").getAttribute("rel")), lines: new Set([...ul.children].map(li => li.offsetTop)).size };
     });
     expect(row).toEqual({ order: ["reply", "retweet", "favorite", "GROK", "actionsMenu"], lines: 1 });
+    // not in a narrow column, where G asks
+    const button = page.locator('article[data-key="100"] li.otd-grok-ask');
+    await page.evaluate(() => document.body.classList.add("is-narrow-columns"));
+    await expect(button).toBeHidden();
+    await page.evaluate(() => document.body.classList.remove("is-narrow-columns"));
+    await expect(button).toBeVisible();
 
     await ask(page, "100");
     await expect(panel(page)).toBeVisible();
@@ -117,6 +123,25 @@ test("\"Ask Grok\" under a tweet explains it at once: the tweet goes with the qu
     expect(first.body.responses).toEqual([{ sender: 1, promptSource: "", fileAttachments: [], message:
         'Объясни этот пост\n\nA post on X by @alice (ALICE), 2026-12-22 10:30 UTC: https://x.com/alice/status/100\n"""\nCats & dogs https://example.com/cats\n"""\n[With a photo; described as: a chart]' }]);
     await expect.poll(() => page.evaluate(() => window.__told.filter(e => e.kind === "grok").at(-1)?.text)).toMatch(/^answered by grok\.otd\.test, \d+ characters$/);
+});
+
+test("a table of Grok's is a table, and a long answer is left at its start", async ({ page }) => {
+    const long = ["| Name | Count |", "|---|:---:|", "| **cats** | 2 |", "", ...Array.from({ length: 60 }, (_, i) => `Line ${i}.\n`)].join("\n");
+    await open(page, { replies: [[200, answer(word(long))]] });
+    await ask(page, "100");
+    const said = panel(page).locator(".otd-grok-answer");
+    await expect(said.locator("th")).toHaveText(["Name", "Count"]);
+    await expect(said.locator("td strong")).toHaveText("cats");
+    await expect(said).not.toContainText("|");
+    await expect.poll(() => page.evaluate(() => window.__told.some(e => e.kind === "grok"))).toBe(true);
+    // the answer's first words in view, its end below
+    const where = await page.evaluate(() => {
+        const box = document.querySelector(".otd-grok-messages"), words = document.querySelector(".otd-grok-words");
+        return { start: words.getBoundingClientRect().top - box.getBoundingClientRect().top, below: box.scrollHeight - box.scrollTop - box.clientHeight };
+    });
+    expect(where.start).toBeGreaterThanOrEqual(0);
+    expect(where.start).toBeLessThan(120);
+    expect(where.below).toBeGreaterThan(200);
 });
 
 test("further questions go on in the same chat; a new chat or another tweet starts over", async ({ page }) => {

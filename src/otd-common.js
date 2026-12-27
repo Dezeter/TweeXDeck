@@ -26,7 +26,7 @@
         { key: "svgIcons", storage: "OTDsvgIcons", section: "appearance",
             label: { ru: "Новые иконки: чёткие SVG в стиле x.com вместо шрифта TweetDeck", en: "New icons: sharp SVG in x.com's style instead of TweetDeck's font" } },
         { key: "modernLook", storage: "OTDmodernLook", section: "appearance",
-            label: { ru: "Улучшенная читаемость: контрастная светлая тема, крупные кнопки под твитом, видимый фокус клавиатуры", en: "Better readability: higher-contrast light theme, larger tweet buttons, visible keyboard focus" } },
+            label: { ru: "Улучшенная читаемость: контрастная светлая тема, крупные кнопки под твитом, видимый фокус клавиатуры, короткое меню «⋯»", en: "Better readability: higher-contrast light theme, larger tweet buttons, visible keyboard focus, a short \"…\" menu" } },
         { key: "grokTranslate", storage: "OTDgrokTranslate", section: "translation",
             label: { ru: "Переводить твиты через Grok", en: "Translate tweets with Grok" } },
         { key: "articlesTranslate", storage: "OTDarticlesTranslate", section: "translation",
@@ -57,6 +57,8 @@
             label: { ru: "Непрочитанное в заголовке вкладки: «(3) TweetDeck»", en: "Unread in the tab title: \"(3) TweetDeck\"" } },
         { key: "compactHeaders", storage: "OTDcompactHeaders", section: "columns",
             label: { ru: "Короткие заголовки: «↩ @имя» вместо «Replying to», в широкой колонке — в строке с автором; в уведомлении о своём твите — без своего имени над ним, значок лайка, ретвита или подписки — в колонке аватаров, по центру", en: "Short headers: \"↩ @name\" instead of \"Replying to\", on the author's line in a wide column; a notification of your own tweet without your name over it, the like, retweet or follow icon in the avatars' column, in the middle" } },
+        { key: "collapseLong", storage: "OTDcollapseLong", section: "tweets",
+            label: { ru: "Длинные посты в колонке свёрнуты: первые 12 строк и «Показать ещё»", en: "Long posts collapsed in a column: the first 12 lines and \"Show more\"" } },
         { key: "loadAllReplies", storage: "OTDloadAllReplies", section: "tweets",
             label: { ru: "Загружать все ответы при просмотре твита", en: "Load all replies when viewing a tweet" } },
         { key: "instantReplies", storage: "OTDinstantReplies", section: "tweets",
@@ -95,6 +97,8 @@
             label: { ru: "Подсказки при наборе @имени и #хештега: аккаунты из поиска X с аватаркой, именем и галочкой", en: "Suggestions as you type an @name or #hashtag: accounts from X's search with their picture, name and check" } },
         { key: "longPosts", storage: "OTDlongPosts", section: "compose",
             label: { ru: "Длинные посты, как на x.com с Premium: до 25 000 знаков вместо 280", en: "Long posts, as on x.com with Premium: up to 25,000 characters instead of 280" } },
+        { key: "threads", storage: "OTDthreads", section: "compose",
+            label: { ru: "Треды: «+» в окне нового поста добавляет ещё посты со своими картинками, они публикуются по очереди, каждый ответом на предыдущий", en: "Threads: \"+\" in the new post box adds more posts, with pictures of their own, published one by one, each a reply to the one before" } },
         { key: "accountAccess", storage: "OTDaccountAccess", section: "other",
             label: { ru: "Открывать проверку X «вы человек?» (x.com/account/access) в новой вкладке, когда X её требует", en: "Open X's \"are you a person?\" check (x.com/account/access) in a new tab when X asks for it" } },
         { key: "blockServiceWorker", storage: "OTDblockServiceWorker", section: "other", default: false,
@@ -211,6 +215,8 @@
     // TweetDeck checks type, size and count, shows its own errors, and an inline reply moves to the docked
     // composer to show them. False when there's no upload input for that box.
     function attachFiles(box, files) {
+        // a thread's added post takes its own, or says why not (thread.js)
+        if(box.matches(".otd-thread-text")) return !!files.length && !box.dispatchEvent(new CustomEvent("otd-attach", { detail: files, cancelable: true }));
         let input = null;
         for(let el = box; el && !input; el = el.parentElement) input = el.querySelector("input.js-media-upload");
         if(!input || !files.length) return false;

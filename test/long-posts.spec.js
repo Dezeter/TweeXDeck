@@ -30,6 +30,67 @@ test("the tweet box takes a post longer than 280, up to 25 000", async ({ page }
     expect(await page.evaluate(() => twttr.txt.parseTweet("x".repeat(3000)).valid)).toBe(true);
 });
 
+test("past 280 the box says X takes it only with Premium", async ({ page }) => {
+    await openPage(page);
+    await addTweetDeck(page);
+    await addScripts(page, "files/twitter-text.js", "src/otd-common.js", "src/long-posts.js");
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", TD.ui.template.render("compose/docked_compose", {})));
+    const box = page.locator("textarea.js-compose-text");
+    const note = page.locator(".otd-long-note");
+    await box.evaluate(el => el.closest(".js-docked-compose").querySelector(".js-compose-message-recipient-container").classList.add("is-hidden"));
+    await box.fill("x".repeat(280));
+    await expect(note).toHaveCount(0);
+    await box.fill("x".repeat(281));
+    await expect(note).toHaveText("281 characters: X takes more than 280 only with Premium");
+    await box.fill("short");
+    await expect(note).toHaveCount(0);
+});
+
+test("\"Expand tweet\" only under a text X cut, not under one that ends with \"…\" itself", async ({ page }) => {
+    await openPage(page);
+    await addTweetDeck(page);
+    await addScripts(page, "src/otd-common.js", "src/long-posts.js");
+    const offered = text => page.evaluate(text => {
+        const status = Object.assign(Object.create(TD.services.TwitterStatus.prototype), { id: "1", text, entities: { urls: [], media: [], hashtags: [], user_mentions: [], symbols: [] }, user: { screenName: "a" } });
+        status._generateHTMLText();
+        return status.htmlText.includes("expand-tweet");
+    }, text);
+    const words = "A thought that trails off, long enough for TweetDeck to take it for a post that was cut short, and then some more of it";
+    expect(await offered(`${words}…`)).toBe(false);
+    expect(await offered(`${words}… https://t.co/abcdefghij`)).toBe(true);
+});
+
+test("a long post in a column shows 12 lines and \"Show more\", which doesn't open the tweet", async ({ page }) => {
+    await openPage(page);
+    await addTweetDeck(page, { css: true });
+    await addScripts(page, "src/otd-common.js", "src/long-posts.js");
+    await page.evaluate(() => {
+        const lines = n => Array.from({ length: n }, (_, i) => `line ${i}`).join("\n");
+        const tweet = (id, text) => `<article class="stream-item js-stream-item" data-key="${id}"><div class="tweet js-tweet"><div class="tweet-body js-tweet-body">
+            <p class="js-tweet-text tweet-text with-linebreaks">${text}</p></div></div></article>`;
+        document.body.innerHTML = `<div class="application"><section class="js-column column" style="width:340px">
+            <div class="js-chirp-container">${tweet(1, lines(40))}${tweet(2, lines(13))}</div></section></div>`;
+        window.__opened = 0;
+        document.querySelectorAll("article").forEach(a => a.addEventListener("click", () => window.__opened++));
+    });
+    const long = page.locator("article[data-key='1']"), short = page.locator("article[data-key='2']");
+    const height = item => item.locator(".js-tweet-text").evaluate(e => e.getBoundingClientRect().height);
+    await expect(long.locator(".otd-more-text")).toHaveText("Show more");
+    await expect(short.locator(".otd-more-text")).toHaveCount(0);
+    const collapsed = await height(long);
+    expect(collapsed).toBeLessThan(await height(short));
+
+    // TweetDeck puts the text in again: still collapsed, one "Show more"
+    await long.locator(".js-tweet-text").evaluate(e => e.replaceWith(e.cloneNode(true)));
+    await expect(long.locator(".js-tweet-text")).toHaveClass(/otd-clamped/);
+    await expect(long.locator(".otd-more-text")).toHaveCount(1);
+
+    await long.locator(".otd-more-text").click();
+    await expect(long.locator(".otd-more-text")).toHaveCount(0);
+    expect(await height(long)).toBeGreaterThan(collapsed * 2);
+    expect(await page.evaluate(() => window.__opened)).toBe(0);
+});
+
 test("switched off, the tweet box stops at 280", async ({ page }) => {
     await openPage(page, { storage: { OTDlongPosts: "0" } });
     await addTweetDeck(page);
@@ -122,6 +183,11 @@ test("x.com's main.js that can't be read, or without CreateNoteTweet: the post g
         expect(request.body.variables).toMatchObject({ tweet_text: LONG, richtext_options: { richtext_tags: [] } });
         await page.unrouteAll({ behavior: "ignoreErrors" });
     }
+});
+
+test("X refusing a short post with HTTP 200 is an error too, not a post sent", async ({ page }) => {
+    await openSender(page, () => ({ errors: [{ code: 187, message: "Status is a duplicate." }], data: {} }));
+    expect(await send(page, "hi")).toEqual({ status: 403, body: { errors: [{ code: 187, message: "Status is a duplicate." }] } });
 });
 
 test("X refusing a long post is an error for TweetDeck, with X's code and words", async ({ page }) => {

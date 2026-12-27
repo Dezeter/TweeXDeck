@@ -47,7 +47,8 @@
         apply: () => set(value),
     }));
 
-    const OURS = new Set([
+    // in the order they're offered when nothing is typed
+    const LIST = [
         { label: L.tweet, shortcut: { key: "N" }, apply: () => trigger("uiComposeTweet") },
         { label: L.addColumn, shortcut: { key: "A" }, apply: () => trigger("uiShowAddColumn") },
         { label: L.search, shortcut: { key: "S" }, apply: () => trigger("uiAppSearchFocus") },
@@ -66,8 +67,9 @@
         ...toggle("modernLook"),
         { label: L.diagnostics, apply: copyDiagnostics },
         { label: L.reload, apply: () => location.reload() },
-    ]);
-    store.makeCommandBag().add([...OURS]);
+    ];
+    const OURS = new Set(LIST);
+    store.makeCommandBag().add(LIST);
 
     // the load watchdog's report (watchdog.js), as the settings tab copies it
     function copyDiagnostics() {
@@ -119,8 +121,10 @@
                 const label = result.original.label.toLowerCase();
                 return (label.startsWith(query) ? 0 : label.includes(query) ? 2 : 4) + (OURS.has(result.original) ? 0 : 1);
             };
+            // nothing typed: ours as they're listed, "New tweet" first and not a switch that Enter would flip
+            const place = result => query ? 0 : LIST.indexOf(result.original);
             palette.results = store.query(input.value.trim()).filter(result => !HIDDEN.includes(result.original.label))
-                .map((result, i) => [rank(result), i, result]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , result]) => result);
+                .map((result, i) => [rank(result), place(result), i, result]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(([, , , result]) => result);
             draw();
             select(0);
         };

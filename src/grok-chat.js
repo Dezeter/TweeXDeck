@@ -269,11 +269,33 @@
         }
         parent.append(text.slice(last));
     }
-    // paragraphs, lists, headings, code; everything Grok writes goes in as text
+    // a table's row: its cells between "|"; the line under its head, of dashes
+    const cells = row => row.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map(cell => cell.trim().replace(/\\\|/g, "|"));
+    const RULE = /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*)?$/;
+    function table(head, rows) {
+        const row = (values, tag) => {
+            const tr = el("tr");
+            for(const value of values) {
+                const cell = el(tag);
+                inline(cell, value);
+                tr.append(cell);
+            }
+            return tr;
+        };
+        const thead = el("thead"), tbody = el("tbody"), node = el("table"), box = el("div", "", "otd-grok-table");
+        thead.append(row(head, "th"));
+        tbody.append(...rows.map(values => row(values, "td")));
+        node.append(thead, tbody);
+        box.append(node);
+        return box;
+    }
+    // paragraphs, lists, headings, code, tables; everything Grok writes goes in as text
     function markdown(box, text) {
         box.textContent = "";
         let list = null, paragraph = null, code = null;
-        for(const line of tidy(text).split("\n")) {
+        const lines = tidy(text).split("\n");
+        for(let at = 0; at < lines.length; at++) {
+            const line = lines[at];
             if(/^\s*```/.test(line)) {
                 if(code) code = null;
                 else {
@@ -290,6 +312,15 @@
                 continue;
             }
             if(!line.trim()) {
+                list = paragraph = null;
+                continue;
+            }
+            if(line.includes("|") && RULE.test(lines[at + 1] || "")) {
+                const rows = [];
+                let next = at + 2;
+                for(; next < lines.length && lines[next].includes("|"); next++) rows.push(cells(lines[next]));
+                box.append(table(cells(line), rows));
+                at = next - 1;
                 list = paragraph = null;
                 continue;
             }
@@ -441,7 +472,16 @@
         panel.hidden = false;
         document.documentElement.classList.add("otd-grok-open");
         ui.input.focus({ preventScroll: true });
+        // the notifications' side panel closes where the two would overlap (side-notifications.js)
+        document.dispatchEvent(new CustomEvent("otd-panel-shown", { detail: "grok" }));
     }
+    document.addEventListener("otd-panel-shown", e => {
+        const side = e.detail === "side" && panel && !panel.hidden && document.querySelector(".js-column.otd-docked");
+        if(!side) return;
+        const right = Math.max(...[...document.querySelectorAll(".js-column.otd-docked")].map(column => column.getBoundingClientRect().right));
+        // 24px: the side panel slides in from that far left of where it ends up
+        if(right + 24 > panel.getBoundingClientRect().left + 1) hide();
+    });
     function hide() {
         if(!panel) return;
         panel.hidden = true;
@@ -621,6 +661,14 @@
     }
 
     const toBottom = () => ui.messages.scrollTop = ui.messages.scrollHeight;
+    // follows an answer as it comes until its start is at the top, then stays: it's read from the start
+    function follow(turn) {
+        const words = drawn.get(turn)?.words;
+        const bottom = ui.messages.scrollHeight - ui.messages.clientHeight;
+        if(!words?.isConnected) return toBottom();
+        const start = words.getBoundingClientRect().top - ui.messages.getBoundingClientRect().top + ui.messages.scrollTop - 12;
+        ui.messages.scrollTop = Math.max(ui.messages.scrollTop, Math.min(bottom, start));
+    }
     const atBottom = () => ui.messages.scrollHeight - ui.messages.scrollTop - ui.messages.clientHeight < 40;
 
     // a new question, with the tweet in the box
@@ -648,7 +696,7 @@
             frame = 0;
             const stick = atBottom();
             paintTurn(turn);
-            if(stick) toBottom();
+            if(stick) follow(turn);
         };
         let error = null;
         const chosen = picked();
@@ -699,7 +747,7 @@
         const stick = atBottom();
         paintTurn(turn);
         paint();
-        if(stick) toBottom();
+        if(stick) follow(turn);
     }
 
     // --- the past chats -------------------------------------------------------
@@ -845,6 +893,8 @@
     OTD.addStyle(`
         /* sized as TweetDeck's icon box is, as the translation's one */
         .otd-grok-ask-icon svg { display: block; width: 100%; height: 100%; }
+        /* a narrow column has no room for one more button: G asks about the tweet under the pointer there */
+        body.is-narrow-columns ul.js-tweet-actions > li.tweet-action-item.otd-grok-ask { display: none !important; }
         .otd-grok-ask > a:hover .otd-grok-ask-icon { color: var(--otd-accent, #1da1f2); }
         .tweet-detail-actions.otd-grok-ask-row { display: flex !important; }
         .tweet-detail-actions.otd-grok-ask-row > .tweet-detail-action-item { flex: 1 1 0; width: auto !important; }
@@ -865,6 +915,9 @@
         .otd-grok-panel .otd-grok-logo { width: 20px; height: 20px; color: var(--g-accent); }
         .otd-grok-panel .otd-grok-btn { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: 0; padding: 8px; box-sizing: border-box; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--g-dim); cursor: pointer; }
         .otd-grok-panel .otd-grok-btn:hover, .otd-grok-panel .otd-grok-btn[aria-pressed=true] { background: var(--g-soft); color: var(--g-text); }
+        /* TweetDeck's dark theme left a clicked button white (html.dark button:focus) */
+        .otd-grok-panel .otd-grok-btn:focus:not(:hover):not([aria-pressed=true]) { background: none; box-shadow: none; }
+        .otd-grok-panel .otd-grok-btn:focus-visible { outline: 2px solid var(--otd-accent, #1d9bf0); }
 
         .otd-grok-panel .otd-grok-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; overflow-wrap: anywhere; }
         .otd-grok-panel .otd-grok-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; text-align: center; }
@@ -887,6 +940,9 @@
         .otd-grok-panel .otd-grok-answer code { padding: 1px 5px; border: 0; border-radius: 5px; background: var(--g-soft); color: inherit; font-size: 13px; }
         .otd-grok-panel .otd-grok-answer pre { padding: 10px 12px; border: 0; border-radius: 12px; background: var(--g-soft); color: inherit; white-space: pre-wrap; }
         .otd-grok-panel .otd-grok-answer pre code { padding: 0; background: none; }
+        .otd-grok-panel .otd-grok-table { margin: 0 0 10px; overflow-x: auto; }
+        .otd-grok-panel .otd-grok-table table { border-collapse: collapse; font-size: 13px; line-height: 1.4; }
+        .otd-grok-panel .otd-grok-table :is(th, td) { padding: 4px 8px; border: 1px solid var(--g-line); text-align: left; vertical-align: top; }
         .otd-grok-panel .otd-grok-note { color: var(--g-dim); font-size: 13px; }
         .otd-grok-panel .otd-grok-note:empty { display: none; }
         .otd-grok-panel .otd-grok-typing { display: flex; align-items: center; gap: 8px; }

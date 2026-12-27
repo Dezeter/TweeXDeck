@@ -209,8 +209,8 @@ const layout = page => page.evaluate(() => [...document.querySelectorAll("articl
     return {
         label: article.dataset.otdLabel,
         out,
-        // the buttons the tweet's last line, under its text and media
-        buttonsLast: !media || !buttons || buttons.top >= Math.max(box(media).bottom, text.bottom) - 0.5,
+        // the buttons the tweet's last line, under its text and media; a grouped like has none
+        buttonsLast: !media || !buttons || !buttons.height || buttons.top >= Math.max(box(media).bottom, text.bottom) - 0.5,
         // TweetDeck's own preview: under the text, the body's width, no taller than a strip
         under: under ? [under.top >= text.bottom - 0.5, Math.abs(under.width - body.width) <= 1, under.height <= 200] : null,
         // Firefox lays out in fractions of a pixel: half a pixel either way is the same place
@@ -268,6 +268,23 @@ const iconPlaces = page => page.evaluate(() => {
 
 const SCRIPTS = ["src/otd-common.js", "src/modern-look.js", "src/theme.js", "src/icons.js", "src/media-layout.js", "src/self-threads.js", "src/compact-headers.js", "src/group-notifications.js"];
 // medium columns have TweetDeck's own previews under the text, super wide and flex ones the square beside it
+test("a header put in again in place, as TweetDeck does: the reply line moved into it is there again", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 3000 });
+    await stand(page, { width: "flex" });
+    await addScripts(page, ...SCRIPTS);
+    const inHeader = () => page.evaluate(() => document.querySelectorAll('article[data-otd-label="reply"] .tweet-header > .other-replies').length);
+    await expect.poll(inHeader).toBe(1);
+    await page.evaluate(() => {
+        const header = document.querySelector('article[data-otd-label="reply"] .js-tweet > .tweet-header');
+        const fresh = header.cloneNode(true);
+        fresh.querySelector(".other-replies").remove();
+        fresh.classList.remove("otd-reply-in-header");
+        delete fresh.dataset.otdPlaced;
+        header.replaceWith(fresh);
+    });
+    await expect.poll(inHeader).toBe(1);
+});
+
 for(const [name, options] of Object.entries({
     "light": {}, "dark": { dark: true }, "superwide": { width: "superwide" }, "flex": { width: "flex" }, "dark-flex": { dark: true, width: "flex" },
     "whole": { media: "whole", size: "medium" }, "medium": { width: "superwide", size: "medium" }, "comfortable": { density: "comfortable" },

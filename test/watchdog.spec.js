@@ -313,7 +313,7 @@ test("the extension that never started, files that didn't load, the solver and X
     const cors = { "access-control-allow-origin": "http://otd.test" };
     await openWatched(page, { routes: {
         "https://upload.x.com/i/ok": route => route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: "{}" }),
-        "https://upload.x.com/": route => route.fulfill({ status: 401, headers: cors, contentType: "application/json", body: "{}" }),
+        "https://upload.x.com/": route => route.fulfill({ status: 401, headers: cors, contentType: "application/json", body: '{"errors":[{"code":64,"message":"Your account is suspended"}]}' }),
         "https://upload.twitter.com/": route => route.fulfill({ status: 503, headers: cors, contentType: "application/json", body: "{}" }),
     }, reloaded: true });
     await page.clock.runFor(21000);
@@ -359,7 +359,9 @@ test("the extension that never started, files that didn't load, the solver and X
     expect(report).toContain("\nDark theme: 565 twins of TweetDeck's rules, its CSS read from its text\n");
     expect(report).toContain("\nExtension files not loaded: /src/settings.js\n");
     expect(report).toContain("\nX: 1 answered fine, errors:\n");
-    expect(report).toMatch(/\n {2}GET upload\.x\.com\/1\.1\/media\/upload\.json — 401 ×1, first at \d+ s\n/);
+    // with X's code, not its words
+    expect(report).toMatch(/\n {2}GET upload\.x\.com\/1\.1\/media\/upload\.json — 401 \(X: 64\) ×1, first at \d+ s\n/);
+    expect(report).not.toContain("suspended");
     expect(report).not.toMatch(/command=|media_id|include_email/);
     // all answered, or never sent
     expect(report).toContain("\nWaiting for X: nothing\n");

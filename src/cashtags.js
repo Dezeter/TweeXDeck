@@ -208,12 +208,16 @@
 
     function scan() {
         const store = data() || new Map();
-        for(const item of document.querySelectorAll(".js-stream-item[data-key]:not([data-otd-cashtags]), .js-tweet-detail .js-stream-item:not([data-otd-cashtags])")) {
-            item.dataset.otdCashtags = "";
+        // marked on the text, which TweetDeck puts in again in place as a tweet's counts change
+        for(const item of document.querySelectorAll(".js-stream-item[data-key], .js-tweet-detail .js-stream-item")) {
+            const text = item.querySelector(".js-tweet-text:not(.js-quoted-tweet-text)");
+            const marked = text || item;
+            if(marked.dataset.otdCashtags !== undefined) continue;
+            marked.dataset.otdCashtags = "";
+            for(const old of text?.parentElement.querySelectorAll(":scope > .otd-ticker-card") || []) old.remove();
             const chirp = OTD.chirpFor(item);
             const tweet = chirp?.retweetedStatus || chirp?.targetTweet || chirp;
             const known = tweet && store.get(String(tweet.id));
-            const text = item.querySelector(".js-tweet-text:not(.js-quoted-tweet-text)");
             addCards(text, known);
             tagFound(text, known?.tags);
             if(known) tagText(text, known.tags);
