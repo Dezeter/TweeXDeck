@@ -385,6 +385,20 @@ for(const [name, options] of Object.entries({
         const quote = getComputedStyle(document.querySelector('article[data-otd-label="quote"] .quoted-tweet'));
         return { left: [...left], quote: [quote.borderTopColor, quote.backgroundColor] };
     })).toEqual({ left: [], quote: ["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0.035)"] });
+    // the verified badge: after the name's space, its middle at the middle of the name's capitals, in a tweet's header
+    // and in a quote's
+    expect(await page.evaluate(() => ['article[data-otd-label="text"] .tweet-header', 'article[data-otd-label="quote with a photo"] .quoted-tweet'].map(where => {
+        const badge = document.querySelector(`${where} .sprite-verified-mini`);
+        const name = badge.parentElement.querySelector(".fullname");
+        // an empty box on the name's line stands on its baseline
+        const probe = name.appendChild(document.createElement("span"));
+        probe.style.cssText = "display:inline-block;width:0;height:0";
+        const capitals = probe.getBoundingClientRect().bottom - .36 * parseFloat(getComputedStyle(name).fontSize);
+        probe.remove();
+        const box = badge.getBoundingClientRect();
+        const gap = box.left - name.getBoundingClientRect().right;
+        return Math.abs(box.top + box.height / 2 - capitals) <= 1.5 && gap >= 1 && gap <= 4;
+    }))).toEqual([true, true]);
     // a hairline round a square
     if(side) expect(await page.$eval('article[data-otd-label="photo, landscape"] .tweet-body > .js-media', el => getComputedStyle(el).outlineWidth)).toBe("1px");
     if(process.env.SPECIMENS_OUT) await shoot(page, name);
