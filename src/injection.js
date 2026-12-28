@@ -97,6 +97,7 @@ async function main() {
             load("/src/long-posts.js"),
             load("/src/thread.js"),
             load("/src/tweet-actions.js"),
+            load("/src/tweet-popup.js"),
         ]);
 
     let challenge_js_script = document.createElement("script");
