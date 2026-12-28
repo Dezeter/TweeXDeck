@@ -90,6 +90,9 @@
         .stream-item .tweet-header .account-link > .nbfc > .account-inline { display: flex !important; align-items: baseline; min-width: 0; }
         .stream-item .tweet-header .account-inline > .fullname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .stream-item .tweet-header .account-inline > :is(.sprite-verified-mini, .icon) { flex: none; }
+        /* in the row the badge's bottom is put on the name's baseline, up over its letters: back to their middle,
+           whatever the badge's size and the text's; and the space before it, which a row drops */
+        .stream-item .tweet-header .account-inline > .sprite-verified-mini { margin-left: 2px; transform: translateY(calc(50% - .36em)); }
         .stream-item .tweet-header .account-inline > .username { flex: 0 1000 auto; min-width: 3.5em; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     `);
 
