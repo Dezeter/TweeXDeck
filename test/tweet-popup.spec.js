@@ -33,6 +33,12 @@ async function open(page, storage) {
         TD.controller.columnManager = { get: () => null };
         TD.controller.stats = new Proxy({}, { get: () => () => {} });
         TD.ui.updates.init();
+        // the app shown, and its component that makes reply boxes, as TweetDeck attaches it once logged in
+        document.querySelector(".js-app").classList.remove("is-hidden");
+        const modules = window.__require.m;
+        window.__require(Object.keys(modules).find(id => String(modules[id]).includes('composeDrawerOpenClass: "hide-detail-view-inline"'))).attachTo(".js-app");
+        window.__sent = [];
+        bus(document).on("uiSendTweet", (e, data) => window.__sent.push({ text: data.text, to: data.inReplyToStatusId, type: data.type }));
         window.__composed = [];
         bus(document).on("uiComposeTweet", (e, data) => window.__composed.push({ type: data.type, to: data.inReplyTo?.id, inWindow: !!data.element?.closest(".otd-popup").length }));
         // as TweetDeck writes a link in a tweet (t.co in href), an answer of Grok's, and links that aren't to a tweet
@@ -65,6 +71,17 @@ test("a link to a tweet opens it in a window, with its replies and reply box", a
     // the reply box writes the reply here
     await popup(page).locator(".js-detail-view-inline").click();
     await expect.poll(() => page.evaluate(() => window.__composed)).toEqual([{ type: "reply", to: "100", inWindow: true }]);
+});
+
+// TweetDeck's reply box answers to .js-app: with the window outside it, nothing typed was seen and "Post" did nothing
+test("a reply written in the window is sent", async ({ page }) => {
+    await open(page);
+    await page.click("#tco");
+    await popup(page).locator(".js-detail-view-inline").click();
+    await popup(page).locator("textarea").fill("hello there");
+    await expect(popup(page).locator(".js-account-safeguard-checkbox")).toBeHidden();
+    await popup(page).locator(".js-send-button-container button").click();
+    await expect.poll(() => page.evaluate(() => window.__sent)).toEqual([{ text: "hello there", to: "100", type: "reply" }]);
 });
 
 test("a reply in the window opens in it too; ✕, Escape and a click beside it close it", async ({ page }) => {

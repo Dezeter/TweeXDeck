@@ -105,7 +105,9 @@
         shade.addEventListener("mousedown", e => {
             if(e.target === shade) shade.addEventListener("click", e => e.target === shade && !typed() && close(), { once: true });
         });
-        document.body.append(shade);
+        // inside the app, not beside it: the reply box's component listens on .js-app, and a reply written outside
+        // it isn't sent. TweetDeck's own windows are after the app and stay over this one
+        (document.querySelector(".js-app") || document.body).append(shade);
         popup = { shade, section, id, column: makeColumn(), view: null };
         const mine = popup;
         shut.focus({ preventScroll: true });
