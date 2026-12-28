@@ -154,3 +154,23 @@ test("OTDselfThreads=0 leaves TweetDeck's \"Replying to\" and no lines", async (
     expect(result["101"]).toEqual({ replying: "Replying to @alice", showThread: false, lines: [] });
     expect(await page.locator(".otd-thread-line").count()).toBe(0);
 });
+
+// TweetDeck leaves a gap where what it loaded didn't reach the tweets it had: hidden by fill-gaps.js, it stood
+// between a thread's posts and left the first one under the rest
+test("a hidden gap between a thread's tweets doesn't break it; its \"Show more\", when shown, does", async ({ page }) => {
+    await openColumn(page);
+    await addScripts(page, "src/fill-gaps.js");
+    await page.evaluate(() => {
+        const gap = new TD.services.GapChirp({ interval: {} }, { sortIndex: { type: "id", value: 1 }, gapSize: 0 });
+        window.__chirps[gap.id] = gap;
+        document.querySelector('article[data-key="101"]').insertAdjacentHTML("afterend", gap.render());
+    });
+    const thread = async () => ({ seen: (await seen(page)).filter(key => ["100", "101", "102"].includes(key)), lines: (await items(page))["101"].lines, showThread: (await items(page))["101"].showThread });
+    await expect.poll(thread).toEqual({ seen: ["100", "101", "102"], lines: ["down", "up"], showThread: false });
+    await page.evaluate(() => {
+        OTD.setOn("fillGaps", false);
+        // the column changes, as it does with the next tweet
+        document.querySelector(".js-chirp-container").append(document.createElement("div"));
+    });
+    await expect.poll(thread).toEqual({ seen: ["101", "102", "100"], lines: ["down"], showThread: true });
+});

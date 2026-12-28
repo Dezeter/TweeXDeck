@@ -23,6 +23,7 @@ This is an independently developed fork of [OldTweetDeck by dimden](https://gith
 - [All replies](#all-replies-in-the-tweet-view) in the tweet view, and [your sent replies](#instant-replies) shown right away
 - [Pasting images](#pasting-images) into the compose box with Ctrl+V
 - [Links straight to the site](#links-and-time) instead of t.co, and [exact tweet times](#links-and-time) if you like
+- [Links to tweets open in a window](#tweet-window) over the columns, with the replies and a reply box
 - [Media as a small square beside the text](#media), a column's "Small" media previews, and single photos whole instead of TweetDeck's cropped strips; [videos that play right in the tweet](#media), and [downloading media](#media) or copying its links from the tweet menu
 - [Redrafting your tweet, muting a hashtag or an app](#tweet-menu) from the tweet menu, [Mute and Block buttons](#tweet-menu) under tweets
 - [Short headers](#columns): "↩ @name" for "Replying to", your own tweet in a notification without your name over it again, a notification's icon in the avatars' column
@@ -144,7 +145,7 @@ The language to translate to is the browser's unless you pick another in [Settin
 
 ## Grok chat
 
-"Grok" in the left menu opens a panel on the right with X's Grok, as x.com has it; where the window is at least 1000 pixels wide, the columns make room for it.
+"Grok" in the left menu opens a panel on the right with X's Grok, as x.com has it; where the window is at least 1000 pixels wide, the columns make room for it. Drag its left edge to make it wider or narrower (the width is kept; a double click on the edge puts it back).
 
 "Ask Grok" under a tweet (the sparkle before "…"), or **G** with the pointer over a tweet (or on the one selected with the arrows), asks about it; a narrow column has no room for the button, so there it is **G** only. With the panel closed, a new chat explains it at once. With it open, the tweet goes into the box as a card, and you ask about it in your own words or take a suggestion ("Is this true?", "What's the context here?", "Suggest a reply to it"); Enter with nothing typed sends the tweet alone, with no words added to it, for a chat that already knows what to do with one. The tweet's text, author, date, link, what its pictures are described as and the tweet it quotes go with the question.
 
@@ -202,6 +203,10 @@ With article translation switched off in [Settings](#settings), the reader still
 
 On x.com a tweet can name a token by its id, such as `robinhood:0x56910d…`, or `hyperliquid:native` for a chain's own coin, and X shows its cashtag instead. TweeXDeck does the same: the text has "$Index", TweetDeck's own cashtag link, which opens a search for it; the token's name and id are in its tooltip, in quoted tweets and translations too. TweeXDeck asks X for these with every tweet, as x.com does; the queries TweetDeck's columns ask for their timelines are older than smart tags and leave them out, so an id in the text is also found by its look (the chain, a colon, the contract) and its ticker asked with the same query as the card below, once per token. An id X has no token for stays as it is.  
 A tweet can also attach a token, which x.com shows as a card under the text: its logo and chain, name, ticker, price, change in 24 hours and a chart of that day. TweeXDeck draws the same card, from the same query x.com asks (`SmartTagAttachmentQuery`), green when the price went up and red when it went down; a click opens TweetDeck's search for its cashtag. The timelines' queries don't say what a tweet attaches either, so there a tweet gets a card for each token its text names that X has, two at most; beside a tweet's media square the card goes under it. Its numbers are at most a minute old when the card is drawn, and stay as they were.
+
+## Tweet window
+
+A link to a tweet (in a tweet's text, an answer of Grok's, the time of a tweet) opens it in a window over the columns instead of a new tab: the tweet with what it replies to, its replies, buttons and reply box, the way TweetDeck shows an opened tweet. A reply or a quote clicked there opens in the same window. ✕, Esc or a click beside the window closes it (a click beside it doesn't while you're typing a reply). "Open on x.com" is at the top, and Ctrl+click or a middle click on a link opens x.com as before. Switch it off in [Settings](#settings).
 
 ## Grouped notifications
 
