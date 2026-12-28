@@ -49,7 +49,7 @@
 
         /* the send button's spinner and check in its middle: TweetDeck centers them on a line of text around the
            button and the padding beside it */
-        ${SEND} { display: inline-flex; position: relative; }
+        html:root .spinner-button-container:not(.is-hidden) { display: inline-flex; position: relative; } /* over the dark theme's "inline" */
         ${SEND}.padding-l--10 { padding-left: 0 !important; margin-left: 10px; }
         ${SEND} > :is(${SPIN}, .compose-send-button-success) { left: 50% !important; top: 50% !important; margin: -8px 0 0 -8px !important; line-height: 16px; pointer-events: none; }
         ${SEND} > ${SPIN} { background: ${ring("#fff")} center / 16px no-repeat !important; }

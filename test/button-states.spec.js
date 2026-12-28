@@ -29,21 +29,29 @@ const middle = box => [box.x + box.width / 2, box.y + box.height / 2];
 const WHITE = "rgb(255, 255, 255)";
 
 for(const theme of ["dark", "light"]) {
-    test(`the check after sending is in the middle of the button, ${theme} theme`, async ({ page }) => {
+    test(`the ring while a post goes and the check after it are in the middle of the button, ${theme} theme`, async ({ page }) => {
         await open(page, "", { dark: theme === "dark" });
         await page.evaluate(() => {
             document.body.innerHTML = `<div style="width:360px">${TD.ui.template.render("compose/docked_compose", { isInlineCompose: true })}</div>`;
-            // as TweetDeck's spinner leaves it once the post is out
-            const container = document.querySelector(".js-send-button-container");
-            container.querySelector(".js-send-button").classList.add("text-hidden");
-            container.querySelector(".js-compose-sending-success").classList.remove("is-hidden");
         });
-        const button = page.locator(".js-send-button"), check = page.locator(".js-compose-sending-success");
-        await expect(check).toBeVisible();
-        const [x, y] = middle(await button.boundingBox()), [checkX, checkY] = middle(await check.boundingBox());
-        expect(Math.abs(checkX - x)).toBeLessThan(1);
-        expect(Math.abs(checkY - y)).toBeLessThan(1);
-        await expect(button).toHaveCSS("opacity", "1");
+        const button = page.locator(".js-send-button");
+        // a line of text, as TweetDeck has it in the dark theme, Firefox measures from elsewhere than Chromium does
+        await expect(page.locator(".js-send-button-container")).toHaveCSS("display", "inline-flex");
+        // as TweetDeck's spinner has it while the post goes, and once it's out
+        for(const [classes, shown] of [[["spinner-button-is-active", "text-hidden", "is-disabled"], ".js-spinner-button-active"], [["text-hidden"], ".js-compose-sending-success"]]) {
+            await page.evaluate(([classes, shown]) => {
+                const container = document.querySelector(".js-send-button-container");
+                container.querySelector(".js-send-button").classList.remove("spinner-button-is-active", "text-hidden", "is-disabled");
+                container.querySelector(".js-send-button").classList.add(...classes);
+                for(const icon of container.querySelectorAll("i")) icon.classList.toggle("is-hidden", !icon.matches(shown));
+            }, [classes, shown]);
+            const icon = page.locator(shown);
+            await expect(icon).toBeVisible();
+            const [x, y] = middle(await button.boundingBox()), [iconX, iconY] = middle(await icon.boundingBox());
+            expect(Math.abs(iconX - x), shown).toBeLessThan(1);
+            expect(Math.abs(iconY - y), shown).toBeLessThan(1);
+            await expect(button).toHaveCSS("opacity", "1");
+        }
     });
 }
 
