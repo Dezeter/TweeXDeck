@@ -5,6 +5,7 @@
 // after tweet-actions.js.
 (() => {
     const KEY = "otd-popup";
+    const GIVE_UP_AFTER = 15 * 1000;
     // a tweet's own address: not its analytics, likes or a photo of it, which TweetDeck opens itself
     const TWEET = /^https?:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\/(?:\w{1,15}|i(?:\/web)?)\/status(?:es)?\/(\d+)\/?(?:[?#]|$)/i;
     const LABEL = OTD.label({
@@ -111,12 +112,16 @@
 
         const failed = e => {
             if(e) console.warn("[otd-popup] the tweet didn't open:", e);
+            clearTimeout(patience);
             if(popup !== mine) return;
             note.textContent = LABEL.failed;
         };
+        // TweetDeck doesn't always call back when its request comes to nothing
+        const patience = setTimeout(failed, GIVE_UP_AFTER);
         try {
             knowColumn();
-            TD.controller.clients.getPreferredClient().show(id, chirp => {
+            TD.controller.clients.getPreferredClient("twitter").show(id, chirp => {
+                clearTimeout(patience);
                 if(popup !== mine) return;
                 if(!chirp?.id) return failed();
                 try {

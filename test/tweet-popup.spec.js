@@ -116,6 +116,17 @@ test("a tweet that can't be had says so; other links and Ctrl+click go where the
     expect(await page.evaluate(() => window.__followed)).toEqual(["profile", "likes", "tco"]);
 });
 
+test("an answer that never comes is given up on", async ({ page }) => {
+    await page.clock.install();
+    await open(page);
+    await page.evaluate(() => { window.__client.show = () => {}; });
+    await page.click("#tco");
+    await page.clock.runFor(14000);
+    await expect(popup(page).locator(".otd-popup-note")).toHaveText("Loading…");
+    await page.clock.runFor(2000);
+    await expect(popup(page).locator(".otd-popup-note")).toContainText("Couldn't open this post");
+});
+
 test("OTDtweetPopup=0 leaves links to x.com", async ({ page }) => {
     await open(page, { OTDtweetPopup: "0" });
     await page.click("#tco");

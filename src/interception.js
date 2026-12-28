@@ -645,6 +645,16 @@ function parseTweet(res) {
 }
 
 // TweetDetail, x.com's own query for a tweet with the ones it replies to and its replies
+// the tweet asked for in TweetDetail's answer; {} when there's none, a deleted or protected one, which TweetDeck
+// takes as not found
+function shownTweet(data, id) {
+    const entry = data?.data?.threaded_conversation_with_injections_v2?.instructions
+        ?.find((i) => i.type === "TimelineAddEntries")
+        ?.entries.find((e) => e.entryId === `tweet-${id}`);
+    const res = entry?.content?.itemContent?.tweet_results?.result;
+    return (res && parseTweet(res)) || {};
+}
+
 function tweetDetailUrl(focalTweetId) {
     return `https://${location.hostname}/i/api/graphql/KwGBbJZc6DBx8EKmyQSP7g/TweetDetail?variables=${encodeURIComponent(
         JSON.stringify({
@@ -2783,13 +2793,7 @@ const proxyRoutes = [
             if (data.errors && data.errors[0]) {
                 return {};
             }
-            let ic = data.data.threaded_conversation_with_injections_v2.instructions
-                .find((i) => i.type === "TimelineAddEntries")
-                .entries.find((e) => e.entryId === `tweet-${xhr.storage.tweet_id}`)
-                .content.itemContent;
-            let res = ic.tweet_results.result;
-            let tweet = parseTweet(res);
-            return tweet;
+            return shownTweet(data, xhr.storage.tweet_id);
         },
     },
     {
@@ -2819,13 +2823,7 @@ const proxyRoutes = [
             if (data.errors && data.errors[0]) {
                 return {};
             }
-            let ic = data.data.threaded_conversation_with_injections_v2.instructions
-                .find((i) => i.type === "TimelineAddEntries")
-                .entries.find((e) => e.entryId === `tweet-${xhr.storage.tweet_id}`)
-                .content.itemContent;
-            let res = ic.tweet_results.result;
-            let tweet = parseTweet(res);
-            return tweet;
+            return shownTweet(data, xhr.storage.tweet_id);
         },
     },
     // Tweet deletion
