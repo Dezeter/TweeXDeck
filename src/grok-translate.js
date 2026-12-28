@@ -292,6 +292,9 @@
         return node;
     }
 
+    // Material "translate" icon, Apache 2.0
+    const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.87 15.07l-2.54-2.51.03-.03c1.74-1.94 2.98-4.17 3.71-6.53H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>';
+
     // stream items and quotes are clickable and draggable as a whole
     function onActivate(el, handler) {
         const stop = e => { e.preventDefault(); e.stopPropagation(); };
@@ -303,8 +306,11 @@
     // the tweet and its quote together. CSS does the hiding.
     function toggle(host) {
         const original = host.classList.toggle("otd-grok-original");
+        for(const a of host.querySelectorAll(".otd-grok-action > a")) a.title = hint(original);
         for(const a of host.querySelectorAll(".otd-grok-toggle")) caption(a, original);
     }
+    // what the icon's tooltip says
+    const hint = original => original ? LABEL.translation : `${LABEL.translated} · ${LABEL.original}`;
     // "Translated by Grok · Show original", or "Show translation" under the original
     function caption(a, original) {
         a.firstChild.textContent = original ? "" : `${LABEL.translated} · `;
@@ -321,11 +327,41 @@
         return a;
     }
 
-    // Puts the caption under the translation. Called on every scan, since TweetDeck can re-render around it
+    function buildAction(row, host) {
+        const detail = row.classList.contains("tweet-detail-actions");
+        const li = document.createElement("li");
+        li.className = `${detail ? "tweet-detail-action-item" : "tweet-action-item pull-left margin-r--10"} otd-grok-action`;
+        const a = document.createElement("a");
+        a.href = "#";
+        a.className = detail ? "tweet-detail-action" : "tweet-action";
+        a.title = hint(host.classList.contains("otd-grok-original"));
+        a.innerHTML = `<i class="icon txt-center otd-grok-icon">${ICON}</i>`;
+        onActivate(a, () => toggle(host));
+        li.append(a);
+        return li;
+    }
+
+    // Puts the toggle into the tweet's action row, next to reply/retweet/like: an icon takes no line of its own.
+    // Called on every scan, since TweetDeck can re-render the row
     function ensureToggle(unit) {
         const item = unit.host.closest("article.js-stream-item");
         const host = item || unit.host;
         host.classList.add("otd-grok-translated");
+
+        const row = item && [...item.querySelectorAll("ul.js-tweet-actions, ul.tweet-detail-actions")]
+            .find(ul => ul.closest("article.js-stream-item") === item);
+        if(row) {
+            if(row.querySelector(":scope > .otd-grok-action")) return;
+            // detail rows give each item a fixed width share, room is made in CSS
+            row.classList.add("otd-grok-row");
+            const more = row.querySelector(':scope > li > a[rel="actionsMenu"]')?.parentElement;
+            const action = buildAction(row, host);
+            if(more) more.before(action);
+            else row.append(action);
+            return;
+        }
+
+        // no action row (a quote in the composer): a caption under the translation instead
         const tr = unit.text.parentElement?.querySelector(":scope > .otd-grok-tr");
         if(tr && !tr.parentElement.querySelector(":scope > .otd-grok-toggle")) tr.after(buildToggle(host));
     }
@@ -466,6 +502,13 @@
         /* a translation is the tweet's text in another language: its size and color */
         html.otd-comfortable .stream-item .otd-grok-tr.tweet-text, html.otd-comfortable .quoted-tweet .otd-grok-tr { font-size: max(15px, 1rem); }
         html .stream-item .quoted-tweet .otd-grok-tr { color: var(--otd-text) !important; }
+        .otd-grok-icon svg { display: block; width: 100%; height: 100%; }
+        /* blue while the translation is shown */
+        .otd-grok-translated:not(.otd-grok-original) .otd-grok-action .otd-grok-icon,
+        .otd-grok-action > a:hover .otd-grok-icon { color: var(--otd-accent, #1da1f2); }
+        /* !important: the dark theme repeats every TweetDeck rule under html.dark, which outranks these */
+        .tweet-detail-actions.otd-grok-row { display: flex !important; }
+        .tweet-detail-actions.otd-grok-row > .tweet-detail-action-item { flex: 1 1 0; width: auto !important; }
         html .otd-grok-toggle { display: block; width: fit-content; margin: 3px 0 4px; font-size: max(13px, .8125rem); line-height: 1.35; }
         /* on the parts, over TweetDeck's colors of links */
         html .otd-grok-toggle > span:first-child { color: var(--otd-text-3, #657786); }
