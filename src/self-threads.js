@@ -31,6 +31,15 @@
         return isInThread.call(this) || (rendering > 0 && selfReply(this.retweetedStatus || this));
     };
 
+    // a gap fill-gaps.js hides: TweetDeck puts one between what it has just loaded and the tweets it had, so between
+    // the posts of a thread sent from here too. On the screen they are next to each other
+    const unseen = el => !!el?.classList.contains("gap-chirp") && document.documentElement.classList.contains("otd-fill-gaps");
+    const nextSeen = el => {
+        let next = el.nextElementSibling;
+        while(unseen(next)) next = next.nextElementSibling;
+        return next;
+    };
+
     // every run of joined tweets the other way round where it stands; the rest keep their place. The order of all
     // of the column's children only while it has one, a flex column otherwise looks as TweetDeck's own
     function showOldestFirst(container, children, items, joined) {
@@ -40,8 +49,8 @@
             if(!joined[i] || (i > 0 && joined[i - 1])) continue;
             let end = i;
             while(joined[end]) end++;
-            const first = children.indexOf(items[i]);
-            for(let k = 0; k <= end - i; k++) order[first + k] = first + (end - i) - k;
+            const places = items.slice(i, end + 1).map(item => children.indexOf(item));
+            places.forEach((place, k) => { order[place] = places[places.length - 1 - k]; });
             reversed = true;
         }
         container.classList.toggle("otd-threads-oldest-first", reversed);
@@ -55,12 +64,12 @@
         const lines = [];
         for(const container of document.querySelectorAll(".js-column .js-chirp-container")) {
             const children = [...container.children];
-            const items = children.filter(el => el.matches("article.js-stream-item"));
+            const items = children.filter(el => el.matches("article.js-stream-item") && !unseen(el));
             const chirps = items.map(item => OTD.chirpFor(item));
             // a tweet replying to its own author's tweet right below it; retweets are someone else's doing
             const joined = items.map((item, i) => {
                 const chirp = chirps[i], next = chirps[i + 1];
-                return !!chirp && !!next && item.nextElementSibling === items[i + 1] && !chirp.retweetedStatus && !next.retweetedStatus && selfReply(chirp) && String(chirp.inReplyToID) === String(next.id);
+                return !!chirp && !!next && nextSeen(item) === items[i + 1] && !chirp.retweetedStatus && !next.retweetedStatus && selfReply(chirp) && String(chirp.inReplyToID) === String(next.id);
             });
             if(OLDEST_FIRST) showOldestFirst(container, children, items, joined);
             items.forEach((item, i) => {
