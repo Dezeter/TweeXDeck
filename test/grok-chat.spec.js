@@ -493,3 +493,45 @@ test("the model picked in the box goes with the question and is kept; Auto names
     await expect(panel(page).locator(".otd-grok-turn").nth(2)).toContainText("Grok 3 ничего не ответил, выберите другую модель");
     expect(chats(asked).map(a => a.body.grokModelOptionId)).toEqual([undefined, "grok-4", "grok-3"]);
 });
+
+test("the panel is made wider or narrower by its left edge, keeps the width, and the columns follow; a double click puts it back", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 800 });
+    // the panel where it is at once, not sliding in under the pointer
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page);
+    await page.click(".otd-grok-nav");
+    const edge = page.locator(".otd-grok-edge");
+    const widths = () => page.evaluate(() => [Math.round(document.querySelector(".otd-grok-panel").getBoundingClientRect().width), Math.round(innerWidth - document.querySelector(".app-content").getBoundingClientRect().right), localStorage.OTDgrokWidth || ""]);
+    expect(await widths()).toEqual([420, 420, ""]);
+    const drag = async x => {
+        const box = await edge.boundingBox();
+        await page.mouse.move(box.x + 3, 400);
+        await page.mouse.down();
+        await page.mouse.move(x, 400, { steps: 5 });
+        await page.mouse.up();
+    };
+    await drag(700);
+    expect(await widths()).toEqual([700, 700, "700"]);
+    expect(await page.evaluate(() => document.documentElement.classList.contains("otd-grok-resizing"))).toBe(false);
+    // no wider than leaves a column in sight, no narrower than can be read
+    await drag(10);
+    expect(await widths()).toEqual([1000, 1000, "1000"]);
+    await drag(1390);
+    expect(await widths()).toEqual([320, 320, "320"]);
+    await edge.focus();
+    await page.keyboard.press("ArrowLeft");
+    expect(await widths()).toEqual([340, 340, "340"]);
+    // a smaller window has the width it has room for, and the chosen one is kept
+    await edge.dblclick();
+    expect(await widths()).toEqual([420, 420, ""]);
+    await drag(600);
+    await page.setViewportSize({ width: 1100, height: 800 });
+    expect(await widths()).toEqual([700, 700, "800"]);
+});
+
+test("a width kept from before is the panel's when it opens", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await open(page, { storage: { OTDgrokWidth: "600" } });
+    await page.click(".otd-grok-nav");
+    expect(Math.round((await panel(page).boundingBox()).width)).toBe(600);
+});

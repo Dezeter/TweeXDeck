@@ -144,7 +144,7 @@ The language to translate to is the browser's unless you pick another in [Settin
 
 ## Grok chat
 
-"Grok" in the left menu opens a panel on the right with X's Grok, as x.com has it; where the window is at least 1000 pixels wide, the columns make room for it.
+"Grok" in the left menu opens a panel on the right with X's Grok, as x.com has it; where the window is at least 1000 pixels wide, the columns make room for it. Drag its left edge to make it wider or narrower (the width is kept; a double click on the edge puts it back).
 
 "Ask Grok" under a tweet (the sparkle before "…"), or **G** with the pointer over a tweet (or on the one selected with the arrows), asks about it; a narrow column has no room for the button, so there it is **G** only. With the panel closed, a new chat explains it at once. With it open, the tweet goes into the box as a card, and you ask about it in your own words or take a suggestion ("Is this true?", "What's the context here?", "Suggest a reply to it"); Enter with nothing typed sends the tweet alone, with no words added to it, for a chat that already knows what to do with one. The tweet's text, author, date, link, what its pictures are described as and the tweet it quotes go with the question.
 

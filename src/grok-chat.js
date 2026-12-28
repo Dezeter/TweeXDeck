@@ -22,7 +22,7 @@
             refused: status => `X не пускает к Grok (HTTP ${status})`, failed: status => `Grok не ответил (HTTP ${status})`,
             noChat: status => `X не начал чат с Grok (${status ? `HTTP ${status}` : "нет номера чата"})`, offline: "Нет связи с Grok",
             empty: "Grok ничего не ответил", emptyWith: name => `${name} ничего не ответил, выберите другую модель`,
-            model: "Модель Grok", auto: "Авто", picture: "Grok сделал картинку, она в этом чате на x.com",
+            model: "Модель Grok", auto: "Авто", resize: "Ширина панели: тяните край, двойной клик вернёт прежнюю", picture: "Grok сделал картинку, она в этом чате на x.com",
         },
         en: {
             ask: "Ask Grok", askKey: "Ask Grok (G)", title: "Grok", fresh: "New chat", past: "Chat history", site: "Open on x.com",
@@ -37,7 +37,7 @@
             refused: status => `X doesn't let you to Grok (HTTP ${status})`, failed: status => `Grok didn't answer (HTTP ${status})`,
             noChat: status => `X didn't start a Grok chat (${status ? `HTTP ${status}` : "no chat number"})`, offline: "Couldn't reach Grok",
             empty: "Grok answered nothing", emptyWith: name => `${name} answered nothing, pick another model`,
-            model: "Grok model", auto: "Auto", picture: "Grok made a picture, it's in this chat on x.com",
+            model: "Grok model", auto: "Auto", resize: "Panel width: drag the edge, double-click for the usual one", picture: "Grok made a picture, it's in this chat on x.com",
         },
     });
 
@@ -376,6 +376,47 @@
         return button;
     };
 
+    // The panel's width, dragged by its left edge and kept; 0 is the usual one. The CSS holds it to what the window has
+    // room for, so a width set in a wide window doesn't cover a smaller one
+    const NARROWEST = 320;
+    function setWidth(width) {
+        if(!width) {
+            delete localStorage.OTDgrokWidth;
+            document.documentElement.style.removeProperty("--otd-grok-width");
+            return;
+        }
+        // as far as the CSS lets it go, or dragging back would start from a width that isn't there
+        width = Math.round(Math.max(NARROWEST, Math.min(width, innerWidth, Math.max(420, innerWidth - 400))));
+        localStorage.OTDgrokWidth = width;
+        document.documentElement.style.setProperty("--otd-grok-width", `${width}px`);
+    }
+
+    function edge() {
+        const handle = el("div", "", "otd-grok-edge");
+        handle.tabIndex = 0;
+        handle.title = LABEL.resize;
+        handle.setAttribute("role", "separator");
+        handle.setAttribute("aria-orientation", "vertical");
+        handle.setAttribute("aria-label", LABEL.resize);
+        handle.addEventListener("pointerdown", e => {
+            if(e.button !== 0) return;
+            e.preventDefault();
+            handle.setPointerCapture(e.pointerId);
+            document.documentElement.classList.add("otd-grok-resizing");
+        });
+        handle.addEventListener("pointermove", e => {
+            if(handle.hasPointerCapture(e.pointerId)) setWidth(innerWidth - e.clientX);
+        });
+        handle.addEventListener("lostpointercapture", () => document.documentElement.classList.remove("otd-grok-resizing"));
+        handle.addEventListener("dblclick", () => setWidth(0));
+        handle.addEventListener("keydown", e => {
+            if(e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            setWidth(panel.offsetWidth + (e.key === "ArrowLeft" ? 20 : -20));
+        });
+        return handle;
+    }
+
     function build() {
         panel = el("div", "", "otd-grok-panel");
         panel.setAttribute("role", "complementary");
@@ -429,7 +470,8 @@
         row.append(ui.input, ui.model, ui.send);
         ui.form.append(ui.attached, row);
         ui.foot.append(ui.chips, ui.form);
-        panel.append(head, ui.messages, ui.history, ui.foot);
+        panel.append(edge(), head, ui.messages, ui.history, ui.foot);
+        if(+localStorage.OTDgrokWidth) document.documentElement.style.setProperty("--otd-grok-width", `${+localStorage.OTDgrokWidth}px`);
         document.body.append(panel);
 
         ui.fresh.addEventListener("click", () => {
@@ -899,14 +941,19 @@
         .tweet-detail-actions.otd-grok-ask-row { display: flex !important; }
         .tweet-detail-actions.otd-grok-ask-row > .tweet-detail-action-item { flex: 1 1 0; width: auto !important; }
 
+        :root { --otd-grok-size: min(var(--otd-grok-width, 420px), max(420px, 100vw - 400px), 100vw); }
         .otd-grok-panel { --g-bg: var(--otd-panel, #fff); --g-text: var(--otd-text, #14171a); --g-dim: var(--otd-text-3, #6c7a89); --g-line: var(--otd-line, rgba(136, 153, 166, .3));
             --g-soft: var(--otd-ghost, rgba(0, 0, 0, .05)); --g-softer: var(--otd-ghost-hover, rgba(0, 0, 0, .09)); --g-accent: var(--otd-accent, #1da1f2); --g-fill: var(--otd-accent-fill, #1da1f2); --g-tint: var(--otd-accent-tint, rgba(29, 161, 242, .12));
-            position: fixed; top: 0; right: 0; bottom: 0; z-index: 250; display: flex; flex-direction: column; width: min(420px, 100vw); box-sizing: border-box; border-left: 1px solid var(--g-line); background: var(--g-bg); color: var(--g-text); font-size: 14px; line-height: 1.55; animation: otd-grok-in .18s ease-out; }
+            position: fixed; top: 0; right: 0; bottom: 0; z-index: 250; display: flex; flex-direction: column; width: var(--otd-grok-size); box-sizing: border-box; border-left: 1px solid var(--g-line); background: var(--g-bg); color: var(--g-text); font-size: 14px; line-height: 1.55; animation: otd-grok-in .18s ease-out; }
         html.dark .otd-grok-panel { --g-bg: var(--otd-panel, #15202b); --g-text: var(--otd-text, #fff); --g-soft: var(--otd-ghost, rgba(255, 255, 255, .07)); --g-softer: var(--otd-ghost-hover, rgba(255, 255, 255, .12)); }
         @keyframes otd-grok-in { from { transform: translateX(24px); opacity: 0; } }
         .otd-grok-panel[hidden], .otd-grok-panel [hidden] { display: none !important; }
         /* the columns make room for it where the window is wide enough */
-        @media (min-width: 1000px) { html.otd-grok-open .app-content { right: 420px; } }
+        @media (min-width: 1000px) { html.otd-grok-open .app-content { right: var(--otd-grok-size); } }
+        /* over the panel's left border, lit while it's pointed at or dragged */
+        .otd-grok-panel .otd-grok-edge { position: absolute; top: 0; bottom: 0; left: -1px; z-index: 2; width: 7px; cursor: ew-resize; touch-action: none; outline: 0; }
+        .otd-grok-panel .otd-grok-edge:is(:hover, :focus-visible), html.otd-grok-resizing .otd-grok-panel .otd-grok-edge { background: linear-gradient(to right, var(--g-accent) 3px, transparent 3px); }
+        html.otd-grok-resizing, html.otd-grok-resizing * { cursor: ew-resize !important; user-select: none !important; }
         .otd-grok-panel svg { display: block; width: 100%; height: 100%; }
         .otd-grok-panel .otd-grok-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
