@@ -99,10 +99,12 @@
             max-width: min(640px, calc(100vw - 32px)); padding: 10px 12px 10px 16px; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
             background: var(--otd-panel, #fff); color: var(--otd-text, #14171a); border: 1px solid var(--otd-line, rgba(0, 0, 0, .1)); font-size: 14px; line-height: 1.35; }
         .otd-account-access-text { flex: 1; }
-        .otd-account-access button { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font: inherit; font-weight: 600; cursor: pointer; }
-        .otd-account-access :is(.otd-account-access-open, .otd-account-access-reload) { background: var(--otd-accent, #1d9bf0); color: #fff; }
-        .otd-account-access .otd-account-access-open.is-secondary { background: var(--otd-ghost, rgba(0, 0, 0, .06)); color: inherit; }
-        .otd-account-access .otd-account-access-close { width: 32px; padding: 0; background: transparent; color: var(--otd-text-2, #657786); font-size: 20px; font-weight: 400; }
+        :root .otd-account-access button { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font: inherit; font-weight: 600; cursor: pointer; }
+        :root .otd-account-access :is(.otd-account-access-open, .otd-account-access-reload) { background: var(--otd-accent, #1d9bf0); color: #fff; }
+        :root .otd-account-access .otd-account-access-open.is-secondary { background: var(--otd-ghost, rgba(0, 0, 0, .06)); color: inherit; }
+        :root .otd-account-access .otd-account-access-close { width: 32px; padding: 0; background: transparent; color: var(--otd-text-2, #657786); font-size: 20px; font-weight: 400; }
+        :root .otd-account-access button:hover { filter: brightness(1.1); }
+        :root .otd-account-access .otd-account-access-close:hover { background: var(--otd-ghost-hover, rgba(0, 0, 0, .08)); }
         .otd-account-access [hidden] { display: none; }
     `);
 })();

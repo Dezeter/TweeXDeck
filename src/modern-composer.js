@@ -138,7 +138,7 @@
         ${IN} > .js-tweet-type-button { order: 14; display: flex; width: auto; }
         ${tools()} { display: inline-flex; align-items: center; justify-content: center; width: 34px !important; height: 34px; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 50% !important; background: transparent !important; box-shadow: none !important; color: var(--otd-accent, #1d9bf0) !important; }
         ${IN} > .is-hidden, ${IN} .btn.is-hidden { display: none !important; }
-        ${tools(":hover:not(.is-disabled)")}, ${tools(":focus-visible")} { background: var(--otd-accent-tint, rgba(29, 155, 240, .12)) !important; }
+        ${tools(":hover:not(.is-disabled, :disabled)")}, ${tools(":focus-visible")} { background: var(--otd-accent-tint, rgba(29, 155, 240, .12)) !important; }
         ${tools(".is-disabled")} { opacity: .4; }
         ${tools(" .label")} { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         ${tools(" :is(i, .Icon, .icon)")} { width: auto; margin: 0; color: var(--otd-accent, #1d9bf0) !important; font-size: 19px !important; line-height: 1; }

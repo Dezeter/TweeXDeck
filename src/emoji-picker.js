@@ -141,11 +141,11 @@
 
     OTD.addStyle(`
         .otd-emoji-panel .otd-emoji-tabs { display: flex; gap: 2px; padding: 0 6px 4px; border-bottom: 1px solid rgba(136, 153, 166, .3); }
-        .otd-emoji-panel .otd-emoji-tab { flex: 1; padding: 2px 0; border: 0; border-radius: 4px; background: none; font-size: 16px; cursor: pointer; }
+        :root .otd-emoji-panel .otd-emoji-tab { flex: 1; padding: 2px 0; border: 0; border-radius: 4px; background: none; font-size: 16px; cursor: pointer; }
         .otd-emoji-panel .otd-emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
-        .otd-emoji-panel .otd-emoji { height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; font-size: 22px; line-height: 34px; cursor: pointer; }
-        .otd-emoji-panel .otd-emoji, .otd-emoji-panel .otd-emoji-tab { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
-        .otd-emoji-panel .otd-emoji:hover, .otd-emoji-panel .otd-emoji-tab:hover { background: rgba(29, 161, 242, .15); }
+        :root .otd-emoji-panel .otd-emoji { height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; font-size: 22px; line-height: 34px; cursor: pointer; }
+        :root .otd-emoji-panel .otd-emoji, :root .otd-emoji-panel .otd-emoji-tab { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+        :root .otd-emoji-panel .otd-emoji:hover, :root .otd-emoji-panel .otd-emoji-tab:hover { background: rgba(29, 161, 242, .15); }
         /* TweetDeck's dark theme left a clicked tab white (html.dark button:focus) */
         html body .otd-emoji-panel .otd-emoji-tab:focus:not(:focus-visible) { box-shadow: none; border-color: transparent; }
         .otd-emoji-panel [hidden] { display: none; }

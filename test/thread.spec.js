@@ -166,6 +166,25 @@ test("a thread goes one post after another, each a reply to the one before, from
     await expect(box(page)).toHaveValue("");
 });
 
+test("while a post is on its way, \"Post\" keeps its colour, a ring turning in its middle", async ({ page }) => {
+    const gate = held(1);
+    const sent = await open(page, { answer: gate.answer });
+    await addScripts(page, "src/modern-look.js");
+    await write(page, "one");
+    await send(page).click();
+    await expect.poll(() => sent.length).toBe(1);
+
+    const ring = page.locator(".js-docked-compose .spinner-button-icon-spinner");
+    await expect(ring).toBeVisible();
+    await expect(ring).toHaveCSS("background-image", /svg\+xml/);
+    const button = await send(page).boundingBox(), spin = await ring.boundingBox();
+    expect(Math.abs(spin.x + spin.width / 2 - button.x - button.width / 2)).toBeLessThan(1);
+    expect(Math.abs(spin.y + spin.height / 2 - button.y - button.height / 2)).toBeLessThan(1);
+    await expect(send(page)).toHaveCSS("opacity", "1");
+    gate.release();
+    await expect(ring).toBeHidden();
+});
+
 test("pressed twice, or Ctrl+Enter on top: every post goes once", async ({ page }) => {
     const gate = held(1);
     const sent = await open(page, { answer: gate.answer });
