@@ -314,7 +314,7 @@ TweetDeck's look is also brought up to today's accessibility standards (WCAG 2.2
 
 - The light theme's grey text, icons and links are darker: handles and times at 5:1 instead of 2.9:1, links at 5.6:1 instead of 2.8:1, the icons under a tweet at 6.4:1 instead of 2.0:1. The dark theme's are above.
 - The buttons under a tweet take a 32px circle around their 18px icons, tinted on hover as on x.com, so they're easier to hit.
-- Keyboard focus shows as a blue ring (TweetDeck took it off everywhere); a click doesn't draw it, and leaves none of TweetDeck's double ring on a button either: a press darkens it.
+- Keyboard focus shows as a blue ring (TweetDeck took it off everywhere); a click doesn't draw it, and leaves none of TweetDeck's double ring on a button either: a press darkens it. Under a tweet, a button's colour goes with the pointer, so a like taken back doesn't stay red.
 - Tweet text has more room between lines (1.4), @handles are 13px instead of 12, counts don't jump as they change, and there are 6px between a tweet's text and its buttons instead of 3.
 - In Chrome 133, Firefox 154 and later, tweet text is trimmed to the top of its capitals and its baseline (CSS `text-box: trim-both cap alphabetic`): the space round it is set by the layout, not by the font's leading. Its first line lines up with the top of a media square beside it, and there are 9px from the name to the text and from the text to the buttons.
 - A blank line between paragraphs is a gap of 0.45em, as between the paragraphs of a translation, instead of an empty line of the text's full height; none before the first paragraph or after the last. The newlines stay in the text, for copying and for the translation.

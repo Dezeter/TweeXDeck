@@ -58,6 +58,8 @@
     `);
 
     const ACTIONS = ".tweet-action, .tweet-detail-action";
+    // one clicked, the pointer since gone
+    const LEFT = ":is(.tweet-action, .tweet-detail-action):focus:not(:hover, :focus-visible)";
     // a tweet's text in a column and opened, a quote's
     const OWN = ["html.otd-modern .stream-item:not(.otd-notif-compact) :is(.js-tweet-text, .otd-grok-tr).tweet-text", "html.otd-modern .tweet-detail :is(.js-tweet-text, .otd-grok-tr).tweet-text"].join(", ");
     const QUOTED = "html.otd-modern .quoted-tweet :is(.js-quoted-tweet-text, .otd-grok-tr)";
@@ -158,6 +160,11 @@
            keyboard (the outline above); a press darkens the button instead. "CC" in the Spaces player is a ring */
         html.otd-modern :is(button, .Button, .btn, input[type="button"]):is(:focus, :active):not(:focus-visible, .otd-space-player-cc) { box-shadow: none !important; }
         html.otd-modern :is(button, .Button, .btn):active:not(.is-disabled, :disabled) { filter: brightness(.88); }
+        /* and under a tweet its colour, once the pointer is gone: a like taken back stayed red, a retweet green.
+           What is liked or retweeted keeps it */
+        html.otd-modern ${LEFT} :is(.icon-reply, .reply-count),
+        html.otd-modern .js-tweet:not(.is-favorite) ${LEFT} :is(.icon-favorite, .icon-heart-filled, .like-count),
+        html.otd-modern .js-tweet:not(.is-retweet) ${LEFT} :is(.icon-retweet, .icon-retweet-filled, .retweet-count) { color: var(--otd-text-2, #8899a6) !important; }
 
         /* the text, and its translation (grok-translate.js), a copy of it without TweetDeck's js- class */
         ${TEXT} { line-height: 1.4; }

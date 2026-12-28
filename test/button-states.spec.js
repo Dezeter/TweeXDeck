@@ -86,6 +86,31 @@ for(const theme of ["dark", "light"]) {
     });
 }
 
+for(const theme of ["dark", "light"]) {
+    test(`an action under a tweet loses its colour once the pointer is gone, a liked one keeps it, ${theme} theme`, async ({ page }) => {
+        const action = (rel, icon) => `<li class="tweet-action-item pull-left"><a class="tweet-action" href="#" rel="${rel}"><i class="js-icon-${rel} icon icon-${icon} icon-${rel}-toggle txt-center"></i></a></li>`;
+        const tweet = (id, state) => `<article class="stream-item"><div id="${id}" class="js-tweet tweet ${state}"><ul class="tweet-actions full-width cf">${action("reply", "reply")}${action("retweet", "retweet")}${action("favorite", "favorite")}</ul></div></article>`;
+        await open(page, `<div class="application js-app"><div class="chirp-container">${tweet("plain", "")}${tweet("liked", "is-favorite is-retweet")}</div></div>`, { dark: theme === "dark" });
+        const color = (id, rel) => page.locator(`#${id} [rel=${rel}] i`).evaluate(i => getComputedStyle(i).color);
+        for(const rel of ["reply", "retweet", "favorite"]) {
+            await page.mouse.move(0, 0);
+            const grey = await color("plain", rel);
+            await page.locator(`#plain [rel=${rel}]`).click();
+            await expect.poll(() => color("plain", rel)).not.toBe(grey);
+            await page.mouse.move(0, 0);
+            await expect.poll(() => color("plain", rel), rel).toBe(grey);
+        }
+        for(const rel of ["retweet", "favorite"]) {
+            const own = await color("liked", rel);
+            expect(own, rel).not.toBe(await color("plain", rel));
+            await page.locator(`#liked [rel=${rel}]`).click();
+            await page.mouse.move(0, 0);
+            await page.waitForTimeout(300);
+            expect(await color("liked", rel), rel).toBe(own);
+        }
+    });
+}
+
 test("the extension's own buttons keep their look once clicked, and aren't white switched off", async ({ page }) => {
     // [what they're in, their class]
     const buttons = [
