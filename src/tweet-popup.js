@@ -207,8 +207,9 @@
         .otd-popup-close, html.dark .otd-popup-close:is(:hover, :focus, :active), html.dark .otd-popup-close { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: inherit; font-size: 16px; line-height: 32px; cursor: pointer; }
         .otd-popup-close:is(:hover, :focus-visible) { background: var(--otd-ghost, rgba(136, 153, 166, .18)) !important; }
         .otd-popup-note { padding: 32px 20px; text-align: center; color: var(--otd-text-3, #657786); }
-        /* a column with only the opened tweet in it, the window's size; over TweetDeck's "html.dark .column" */
-        html .otd-popup .otd-popup-column { position: relative; flex: 1; width: 100%; min-height: 0; margin: 0; }
+        /* a column with only the opened tweet in it, the window's size; over the width TweetDeck's "Columns" setting
+           gives every column, whatever its rule */
+        .otd-popup .otd-popup-column { position: relative; flex: 1 1 0 !important; width: 100% !important; max-width: none !important; min-height: 0; margin: 0 !important; }
         .otd-popup .column-holder { position: static; height: 100%; transform: none; }
         .otd-popup .column-detail { position: relative; left: 0; height: 100%; }
         .otd-popup .js-detail-header { display: none !important; }

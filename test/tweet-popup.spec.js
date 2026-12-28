@@ -134,13 +134,19 @@ test("OTDtweetPopup=0 leaves links to x.com", async ({ page }) => {
     expect(await page.evaluate(() => window.__followed)).toEqual(["tco"]);
 });
 
+// TweetDeck's "Columns" setting puts its widths on every column through classes of the body
 for(const theme of ["light", "dark"]) {
-    test(`the tweet takes the window's width in the ${theme} theme`, async ({ page }) => {
+    test(`the tweet takes the window's width in the ${theme} theme, whatever the columns' width`, async ({ page }) => {
         await open(page);
         await page.evaluate(theme => document.documentElement.classList.toggle("dark", theme === "dark"), theme);
         await page.click("#tco");
         await expect(popup(page).locator(".js-tweet-detail")).toBeVisible();
-        const widths = await page.evaluate(() => [".otd-popup", ".otd-popup .js-tweet-detail"].map(selector => Math.round(document.querySelector(selector).getBoundingClientRect().width)));
-        expect(widths).toEqual([600, 600]);
+        for(const columns of ["", "is-narrow-columns", "is-medium-columns", "is-wide-columns", "is-wide-columns is-superwide-columns", "is-wide-columns is-superwide-columns is-flex-columns"]) {
+            const widths = await page.evaluate(columns => {
+                document.body.className = columns;
+                return [".otd-popup", ".otd-popup .js-tweet-detail"].map(selector => Math.round(document.querySelector(selector).getBoundingClientRect().width));
+            }, columns);
+            expect(widths, columns).toEqual([600, 600]);
+        }
     });
 }
