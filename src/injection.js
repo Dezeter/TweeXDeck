@@ -79,6 +79,7 @@ async function main() {
             load("/src/clean-links.js"),
             load("/src/absolute-time.js"),
             load("/src/media-layout.js"),
+            load("/src/media-viewer.js"),
             load("/src/carousel.js"),
             load("/src/inline-video.js"),
             load("/src/download-media.js"),
