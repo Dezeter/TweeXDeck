@@ -34,15 +34,21 @@
     // drawn here, turning by itself, instead
     const ring = color => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${color}' stroke-width='3'><circle cx='12' cy='12' r='9' opacity='.3'/><path d='M12 3a9 9 0 0 1 9 9' stroke-linecap='round'><animateTransform attributeName='transform' type='rotate' from='0 12 12' to='360 12 12' dur='.8s' repeatCount='indefinite'/></path></svg>`)}")`;
     const SPINNERS = ":is(.spinner-small, .spinner-small-trans, .spinner-small-blue-bg, .spinner-large, .gap-chirp-spinner, .processing-video-spinner, .med-embeditem)";
+    // heavier than the heaviest of TweetDeck's own, "html.dark .is-inverted-dark .spinner-small"
+    const OVER = "html:root:root:root";
     const SEND = "html .spinner-button-container";
     // the spinner of a button sending while a video still uploads has its own place, beside the words
     const SPIN = ".spinner-button-icon-spinner:not(.spinner-button-icon-with-progress)";
     // whatever the switch: these are TweetDeck's drawing gone wrong over the extension's colors and sizes
     OTD.addStyle(`
-        html ${SPINNERS} { background-image: ${ring("#3a5ce0")} !important; background-size: 16px !important; }
-        html.dark ${SPINNERS} { background-image: ${ring("#7c9cff")} !important; }
-        html :is(.spinner-large) { background-size: 28px !important; }
-        html :is(.processing-video-spinner, .med-embeditem) { background-size: 32px !important; }
+        /* over TweetDeck's rules by weight, not by !important: what takes its GIF away takes the ring too. The
+           picture viewer's ring, forced on after that, was tiled all over it */
+        ${OVER} ${SPINNERS} { background-image: ${ring("#3a5ce0")}; background-repeat: no-repeat; background-position: center; background-size: 16px; }
+        ${OVER}.dark ${SPINNERS} { background-image: ${ring("#7c9cff")}; }
+        ${OVER} .spinner-large { background-size: 28px; }
+        ${OVER} :is(.processing-video-spinner, .med-embeditem) { background-size: 32px; }
+        ${OVER} .processing-video-spinner { background-position: 50% 75%; }
+        ${OVER} .gap-chirp-spinner { background-position: top; }
         html .btn-loader img { position: absolute; opacity: 0; }
         html .btn-loader span { display: block; height: 22px; background: ${ring("#3a5ce0")} center / 16px no-repeat; }
         html.dark .btn-loader span { background-image: ${ring("#7c9cff")}; }

@@ -63,6 +63,25 @@ test("TweetDeck's GIF spinners are a ring of the extension's, on follow buttons 
     await expect(page.locator(".btn-loader span")).toHaveCSS("background-image", /svg\+xml/);
 });
 
+for(const theme of ["dark", "light"]) {
+    test(`the picture viewer has one ring, none once its background is taken away, ${theme} theme`, async ({ page }) => {
+        await open(page, "", { dark: theme === "dark" });
+        await page.evaluate(() => {
+            const viewer = Object.values(TD.mustaches).find(template => template.includes("js-mediatable ovl-block"));
+            document.body.innerHTML = `<div class="application js-app"><div class="js-modals-container">${viewer}</div></div>`;
+        });
+        const viewer = page.locator(".med-embeditem");
+        await expect(viewer).toHaveCSS("background-image", /svg\+xml/);
+        await expect(viewer).toHaveCSS("background-repeat", "no-repeat");
+        await expect(viewer).toHaveCSS("background-position", "50% 50%");
+        // a background of its own, a rule's or the element's, resets the no-repeat with the GIF
+        await page.addStyleTag({ content: ".js-mediatable .med-embeditem { background: #222; }" });
+        await expect(viewer).toHaveCSS("background-repeat", "no-repeat");
+        await viewer.evaluate(element => { element.style.background = "none"; });
+        await expect(viewer).toHaveCSS("background-image", "none");
+    });
+}
+
 test("a click leaves no ring on a button, the keyboard's Tab still gives one", async ({ page }) => {
     await open(page, `<button class="Button Button--primary" id="one">Retweet</button> <button class="btn" id="two">Cancel</button>`);
     for(const id of ["#one", "#two"]) {
