@@ -960,11 +960,11 @@
         .otd-grok-panel .otd-grok-head { display: flex; flex: none; align-items: center; gap: 2px; height: 52px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--g-line); }
         .otd-grok-panel .otd-grok-title { display: flex; flex: 1; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
         .otd-grok-panel .otd-grok-logo { width: 20px; height: 20px; color: var(--g-accent); }
-        .otd-grok-panel .otd-grok-btn { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: 0; padding: 8px; box-sizing: border-box; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--g-dim); cursor: pointer; }
-        .otd-grok-panel .otd-grok-btn:hover, .otd-grok-panel .otd-grok-btn[aria-pressed=true] { background: var(--g-soft); color: var(--g-text); }
+        :root .otd-grok-panel .otd-grok-btn { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: 0; padding: 8px; box-sizing: border-box; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--g-dim); cursor: pointer; }
+        :root .otd-grok-panel .otd-grok-btn:hover, :root .otd-grok-panel .otd-grok-btn[aria-pressed=true] { background: var(--g-soft); color: var(--g-text); }
         /* TweetDeck's dark theme left a clicked button white (html.dark button:focus) */
-        .otd-grok-panel .otd-grok-btn:focus:not(:hover):not([aria-pressed=true]) { background: none; box-shadow: none; }
-        .otd-grok-panel .otd-grok-btn:focus-visible { outline: 2px solid var(--otd-accent, #1d9bf0); }
+        :root .otd-grok-panel .otd-grok-btn:focus:not(:hover):not([aria-pressed=true]) { background: none; box-shadow: none; }
+        :root .otd-grok-panel .otd-grok-btn:focus-visible { outline: 2px solid var(--otd-accent, #1d9bf0); }
 
         .otd-grok-panel .otd-grok-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; overflow-wrap: anywhere; }
         .otd-grok-panel .otd-grok-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; text-align: center; }
@@ -1002,10 +1002,10 @@
         .otd-grok-panel .otd-grok-error { margin-bottom: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(224, 36, 94, .1); color: #e0245e; font-size: 13px; }
         .otd-grok-panel .otd-grok-loading { color: var(--g-dim); text-align: center; }
         .otd-grok-panel .otd-grok-actions { display: flex; gap: 4px; margin-left: -6px; }
-        .otd-grok-panel .otd-grok-action-btn { display: flex; align-items: center; gap: 6px; height: 28px; margin: 0; padding: 0 6px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--g-dim); font: inherit; font-size: 13px; cursor: pointer; }
-        .otd-grok-panel .otd-grok-action-btn svg { width: 16px; height: 16px; }
-        .otd-grok-panel .otd-grok-action-btn:hover { background: var(--g-soft); color: var(--g-text); }
-        .otd-grok-panel .otd-grok-action-btn.otd-grok-done { color: var(--g-accent); }
+        :root .otd-grok-panel .otd-grok-action-btn { display: flex; align-items: center; gap: 6px; height: 28px; margin: 0; padding: 0 6px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--g-dim); font: inherit; font-size: 13px; cursor: pointer; }
+        :root .otd-grok-panel .otd-grok-action-btn svg { width: 16px; height: 16px; }
+        :root .otd-grok-panel .otd-grok-action-btn:hover { background: var(--g-soft); color: var(--g-text); }
+        :root .otd-grok-panel .otd-grok-action-btn.otd-grok-done { color: var(--g-accent); }
 
         .otd-grok-panel .otd-grok-card { display: flex; gap: 10px; box-sizing: border-box; min-width: 0; padding: 10px 12px; border: 1px solid var(--g-line); border-radius: 14px; color: var(--g-text); font-size: 13px; line-height: 1.4; text-align: left; text-decoration: none; }
         .otd-grok-panel .otd-grok-card:hover { border-color: var(--g-accent); color: var(--g-text); text-decoration: none; }
@@ -1020,30 +1020,31 @@
         .otd-grok-panel .otd-grok-foot { flex: none; padding: 0 12px 12px; }
         .otd-grok-panel .otd-grok-chips { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 10px; }
         .otd-grok-panel .otd-grok-chips:empty { display: none; }
-        .otd-grok-panel .otd-grok-chip { margin: 0; padding: 6px 12px; border: 1px solid var(--g-line); border-radius: 999px; background: none; box-shadow: none; color: var(--g-text); font: inherit; font-size: 13px; line-height: 1.3; cursor: pointer; }
-        .otd-grok-panel .otd-grok-chip:hover { border-color: var(--g-accent); background: var(--g-tint); }
+        :root .otd-grok-panel .otd-grok-chip { margin: 0; padding: 6px 12px; border: 1px solid var(--g-line); border-radius: 999px; background: none; box-shadow: none; color: var(--g-text); font: inherit; font-size: 13px; line-height: 1.3; cursor: pointer; }
+        :root .otd-grok-panel .otd-grok-chip:hover { border-color: var(--g-accent); background: var(--g-tint); }
         .otd-grok-panel .otd-grok-form { margin: 0; border: 1px solid var(--g-line); border-radius: 22px; background: var(--g-soft); transition: border-color .15s; }
         .otd-grok-panel .otd-grok-form:focus-within { border-color: var(--g-accent); }
         .otd-grok-panel .otd-grok-attached { display: flex; align-items: flex-start; gap: 4px; padding: 8px 8px 0; }
         .otd-grok-panel .otd-grok-attached .otd-grok-card { flex: 1; background: var(--g-bg); }
-        .otd-grok-panel .otd-grok-drop { flex: none; width: 24px; height: 24px; margin: 0; padding: 5px; box-sizing: border-box; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--g-dim); cursor: pointer; }
-        .otd-grok-panel .otd-grok-drop:hover { background: var(--g-softer); color: var(--g-text); }
+        :root .otd-grok-panel .otd-grok-drop { flex: none; width: 24px; height: 24px; margin: 0; padding: 5px; box-sizing: border-box; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--g-dim); cursor: pointer; }
+        :root .otd-grok-panel .otd-grok-drop:hover { background: var(--g-softer); color: var(--g-text); }
         .otd-grok-panel .otd-grok-compose { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px; }
         .otd-grok-panel .otd-grok-form .otd-grok-input { flex: 1; box-sizing: border-box; height: 32px; min-height: 32px; max-height: 160px; margin: 0; padding: 5px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; line-height: 22px; outline: none; resize: none; }
         .otd-grok-panel .otd-grok-model { flex: none; width: auto; height: 32px; margin: 0; padding: 0 18px 0 6px; border: 0; border-radius: 8px; appearance: none; background: transparent url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="#8899a6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg>')}") right 4px center no-repeat; box-shadow: none; color: var(--g-dim); font: inherit; font-size: 13px; line-height: 32px; cursor: pointer; }
         .otd-grok-panel .otd-grok-model:hover, .otd-grok-panel .otd-grok-model:focus-visible { color: var(--g-text); }
         .otd-grok-panel .otd-grok-model option { background: var(--g-bg); color: var(--g-text); }
-        .otd-grok-panel .otd-grok-send { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 7px; box-sizing: border-box; border: 0; border-radius: 50%; background: var(--g-fill); box-shadow: none; color: #fff; cursor: pointer; }
-        .otd-grok-panel .otd-grok-send:disabled { background: var(--g-softer); color: var(--g-dim); cursor: default; }
+        :root .otd-grok-panel .otd-grok-send { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 7px; box-sizing: border-box; border: 0; border-radius: 50%; background: var(--g-fill); box-shadow: none; color: #fff; cursor: pointer; }
+        :root .otd-grok-panel .otd-grok-send:not(:disabled):hover { filter: brightness(1.1); }
+        :root .otd-grok-panel .otd-grok-send:disabled { background: var(--g-softer); color: var(--g-dim); cursor: default; }
 
         .otd-grok-panel .otd-grok-history { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 12px 12px 0; }
         .otd-grok-panel .otd-grok-history .otd-grok-search { flex: none; box-sizing: border-box; width: 100%; height: 36px; margin: 0 0 8px; padding: 0 14px; border: 1px solid var(--g-line); border-radius: 999px; background: var(--g-soft); box-shadow: none; color: inherit; font: inherit; outline: none; }
         .otd-grok-panel .otd-grok-history .otd-grok-search:focus { border-color: var(--g-accent); }
         .otd-grok-panel .otd-grok-list { min-height: 0; overflow-y: auto; }
         .otd-grok-panel .otd-grok-day { padding: 10px 10px 4px; color: var(--g-dim); font-size: 12px; font-weight: 700; }
-        .otd-grok-panel .otd-grok-item { display: flex; align-items: baseline; gap: 10px; width: 100%; margin: 0; padding: 9px 10px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-        .otd-grok-panel .otd-grok-item:hover { background: var(--g-soft); }
-        .otd-grok-panel .otd-grok-item[aria-current=true] { background: var(--g-tint); }
+        :root .otd-grok-panel .otd-grok-item { display: flex; align-items: baseline; gap: 10px; width: 100%; margin: 0; padding: 9px 10px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        :root .otd-grok-panel .otd-grok-item:hover { background: var(--g-soft); }
+        :root .otd-grok-panel .otd-grok-item[aria-current=true] { background: var(--g-tint); }
         .otd-grok-panel .otd-grok-item-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .otd-grok-panel .otd-grok-item-time { flex: none; color: var(--g-dim); font-size: 12px; }
         .otd-grok-panel .otd-grok-list-note { padding: 14px 10px; color: var(--g-dim); font-size: 13px; text-align: center; }

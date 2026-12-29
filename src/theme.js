@@ -245,7 +245,7 @@
         ${s} .js-show-this-thread .color-twitter-blue { color: var(--otd-text-2) !important; }
         ${s} .js-show-this-thread:hover .color-twitter-blue { color: var(--otd-text) !important; }
         ${s} .btn-on-dark { border-color: transparent !important; background-color: var(--otd-ghost) !important; }
-        ${s} .btn-on-dark:hover { background-color: var(--otd-ghost-hover) !important; }
+        ${s} .btn-on-dark:hover:not(.is-disabled, [disabled]) { background-color: var(--otd-ghost-hover) !important; }
         ${s} .btn-on-dark .icon { color: var(--otd-text-2) !important; }
         ${s} :is(.detail-view-inline, .detail-view-inline-text) { border-color: var(--otd-line) !important; }
 
@@ -311,6 +311,14 @@
         html.dark :is(.typeahead, .lst-modal) { background: var(--otd-raised-solid) !important; color: var(--otd-text) !important; border-color: var(--otd-line) !important; }
         html.dark .typeahead .typeahead-item { border-color: var(--otd-line) !important; }
         html body .typeahead li.s-selected :is(.fullname, .username) { color: #fff !important; }
+        /* TweetDeck's dark theme keeps its plain buttons white, its light blue under the pointer and the press; its
+           grey ones ("Edit list") read as switched off. A shade of their own, the text's colour */
+        html.dark :is(.Button, .btn, .btn-loader, .btn-round):where(:not([class*="Button--"], [class*="otd-"], .btn-on-dark, .btn-on-blue, .btn-options-tray, .btn-link, .bg-color-transparent)) { background-color: var(--otd-ghost); border-color: transparent; color: var(--otd-text); }
+        html.dark :is(.Button, .btn, .btn-round):where(:not([class*="Button--"], [class*="otd-"], .btn-on-dark, .btn-on-blue, .btn-options-tray, .btn-link, .bg-color-transparent)):is(:hover, :focus, :active) { background-color: var(--otd-ghost-hover); border-color: transparent; color: var(--otd-text); }
+        html.dark :is(.Button, .btn, .btn-round):where(:not([class*="Button--"], [class*="otd-"], .btn-on-dark, .btn-on-blue, .btn-options-tray, .btn-link, .bg-color-transparent)):is(.is-disabled, [disabled]) { background-color: var(--otd-ghost); }
+        html.dark :is(.Button, button).Button--tertiary:not(.is-disabled, [disabled]), html.dark :is(.Button, button).Button--tertiary:not(.is-disabled, [disabled]) .icon { color: var(--otd-text); }
+        /* a button switched off doesn't light up under the pointer, the light theme's outlined ones too */
+        html:not(.dark) :is(.Button, .btn):where(:not([class*="Button--"], [class*="otd-"], .btn-on-dark, .btn-on-blue)):is(.is-disabled, [disabled]):hover { background-color: var(--otd-panel); }
         /* replying in a column, and the reply in the composer's drawer, in the dark theme */
         html.dark .inline-reply { background-color: var(--otd-raised-solid) !important; color: var(--otd-text) !important; }
         html.dark .inline-reply .compose-text-container { background-color: var(--otd-panel) !important; box-shadow: inset 0 0 0 1px var(--otd-line); }

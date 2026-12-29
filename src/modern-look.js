@@ -30,7 +30,36 @@
 
     OTD.htmlClassWhileOn("modernLook", "otd-modern");
 
+    // TweetDeck's spinners are GIFs with a colour of their own behind them, a square of it on the theme's: a ring
+    // drawn here, turning by itself, instead
+    const ring = color => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${color}' stroke-width='3'><circle cx='12' cy='12' r='9' opacity='.3'/><path d='M12 3a9 9 0 0 1 9 9' stroke-linecap='round'><animateTransform attributeName='transform' type='rotate' from='0 12 12' to='360 12 12' dur='.8s' repeatCount='indefinite'/></path></svg>`)}")`;
+    const SPINNERS = ":is(.spinner-small, .spinner-small-trans, .spinner-small-blue-bg, .spinner-large, .gap-chirp-spinner, .processing-video-spinner, .med-embeditem)";
+    const SEND = "html .spinner-button-container";
+    // the spinner of a button sending while a video still uploads has its own place, beside the words
+    const SPIN = ".spinner-button-icon-spinner:not(.spinner-button-icon-with-progress)";
+    // whatever the switch: these are TweetDeck's drawing gone wrong over the extension's colors and sizes
+    OTD.addStyle(`
+        html ${SPINNERS} { background-image: ${ring("#3a5ce0")} !important; background-size: 16px !important; }
+        html.dark ${SPINNERS} { background-image: ${ring("#7c9cff")} !important; }
+        html :is(.spinner-large) { background-size: 28px !important; }
+        html :is(.processing-video-spinner, .med-embeditem) { background-size: 32px !important; }
+        html .btn-loader img { position: absolute; opacity: 0; }
+        html .btn-loader span { display: block; height: 22px; background: ${ring("#3a5ce0")} center / 16px no-repeat; }
+        html.dark .btn-loader span { background-image: ${ring("#7c9cff")}; }
+
+        /* the send button's spinner and check in its middle: TweetDeck centers them on a line of text around the
+           button and the padding beside it */
+        html:root .spinner-button-container:not(.is-hidden) { display: inline-flex; position: relative; } /* over the dark theme's "inline" */
+        ${SEND}.padding-l--10 { padding-left: 0 !important; margin-left: 10px; }
+        ${SEND} > :is(${SPIN}, .compose-send-button-success) { left: 50% !important; top: 50% !important; margin: -8px 0 0 -8px !important; line-height: 16px; pointer-events: none; }
+        ${SEND} > ${SPIN} { background: ${ring("#fff")} center / 16px no-repeat !important; }
+        /* while it goes, and once it's gone, the button keeps its colour: faded, it read as refused */
+        ${SEND} > button:is(.spinner-button-is-active, .text-hidden) { opacity: 1 !important; cursor: progress; }
+    `);
+
     const ACTIONS = ".tweet-action, .tweet-detail-action";
+    // one clicked, the pointer since gone
+    const LEFT = ":is(.tweet-action, .tweet-detail-action):focus:not(:hover, :focus-visible)";
     // a tweet's text in a column and opened, a quote's
     const OWN = ["html.otd-modern .stream-item:not(.otd-notif-compact) :is(.js-tweet-text, .otd-grok-tr).tweet-text", "html.otd-modern .tweet-detail :is(.js-tweet-text, .otd-grok-tr).tweet-text"].join(", ");
     const QUOTED = "html.otd-modern .quoted-tweet :is(.js-quoted-tweet-text, .otd-grok-tr)";
@@ -127,6 +156,15 @@
 
         html.otd-modern :focus-visible:not(input):not(textarea):not(select):not([contenteditable]) { outline: 2px solid var(--otd-accent, #1d9bf0) !important; outline-offset: 2px; }
         html.otd-modern ${ACTIONS.split(", ").map(s => `${s}:focus-visible`).join(", ")} { outline-offset: 6px; border-radius: 50%; }
+        /* a button clicked keeps TweetDeck's double ring until something else has the focus: the ring is for the
+           keyboard (the outline above); a press darkens the button instead. "CC" in the Spaces player is a ring */
+        html.otd-modern :is(button, .Button, .btn, input[type="button"]):is(:focus, :active):not(:focus-visible, .otd-space-player-cc) { box-shadow: none !important; }
+        html.otd-modern :is(button, .Button, .btn):active:not(.is-disabled, :disabled) { filter: brightness(.88); }
+        /* and under a tweet its colour, once the pointer is gone: a like taken back stayed red, a retweet green.
+           What is liked or retweeted keeps it */
+        html.otd-modern ${LEFT} :is(.icon-reply, .reply-count),
+        html.otd-modern .js-tweet:not(.is-favorite) ${LEFT} :is(.icon-favorite, .icon-heart-filled, .like-count),
+        html.otd-modern .js-tweet:not(.is-retweet) ${LEFT} :is(.icon-retweet, .icon-retweet-filled, .retweet-count) { color: var(--otd-text-2, #8899a6) !important; }
 
         /* the text, and its translation (grok-translate.js), a copy of it without TweetDeck's js- class */
         ${TEXT} { line-height: 1.4; }
