@@ -236,7 +236,7 @@ The tweet opened in a column keeps TweetDeck's own.
 
 A link card shows its picture also when X sends it in other sizes than the one TweetDeck reads.
 
-In TweetDeck's media window a tweet too long to fit under the picture is in a column beside it, where TweetDeck let it grow up over the picture; in a window narrower than 1000px it scrolls under the picture instead.
+In TweetDeck's media window a tweet too long to fit under the picture is in a column beside it, its author over the text, where TweetDeck let it grow up over the picture; in a window narrower than 1000px it scrolls under the picture instead.
 
 A click on a video plays it right in the tweet instead of TweetDeck's media window: in its own proportions, no taller than half the screen, with the browser's controls and full screen. One video plays at a time, it pauses when scrolled away, and the volume is remembered. Ctrl+click or a middle click opens TweetDeck's window as before; GIFs play in place as TweetDeck has them.
 

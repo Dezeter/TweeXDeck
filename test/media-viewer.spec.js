@@ -45,6 +45,14 @@ for(const theme of ["dark", "light"]) {
             expect(tweet.right).toBeLessThanOrEqual(panel.right);
             expect(tweet.top).toBeLessThan(80);
         });
+        // the author over the text, the text as wide as the column
+        const [avatar, name, username, text] = await Promise.all([".tweet-avatar", ".fullname", ".username", ".js-tweet-text"].map(part => box(page, `.med-tweet ${part}`)));
+        expect(avatar.bottom).toBeLessThanOrEqual(text.top);
+        expect(Math.abs(avatar.left - text.left)).toBeLessThan(1);
+        expect(username.top).toBeGreaterThanOrEqual(name.bottom - 1);
+        expect(name.left).toBeGreaterThan(avatar.right);
+        const time = await box(page, ".med-tweet .tweet-timestamp");
+        expect(Math.abs(time.top + time.height / 2 - (name.top + name.height / 2))).toBeLessThanOrEqual(3);
         // a tweet that fits needs no scrolling, one longer than the window scrolls
         await expect(page.locator(".med-tweet")).not.toHaveClass(/otd-med-over/);
         await page.setViewportSize({ width: 1600, height: 480 });

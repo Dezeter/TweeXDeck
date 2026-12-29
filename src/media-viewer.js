@@ -54,6 +54,13 @@
         ${OVER} .${BESIDE} .med-tray iframe { max-width: 100%; }
         ${OVER} .${SCROLL} > .med-tweet { max-height: 40%; }
         ${OVER} :is(.${BESIDE}, .${SCROLL}) > .med-tweet.otd-med-over { overflow-y: auto; }
+        /* a long tweet as on x.com: the author over it, the name over the @name, the text at the column's whole width,
+           not under the room TweetDeck keeps for the picture of the author */
+        ${OVER} :is(.${BESIDE}, .${SCROLL}) > .med-tweet .js-tweet { padding-left: 0; }
+        ${OVER} :is(.${BESIDE}, .${SCROLL}) > .med-tweet .tweet-header { min-height: 36px; margin-bottom: 10px; align-items: flex-start; }
+        ${OVER} :is(.${BESIDE}, .${SCROLL}) > .med-tweet .tweet-header .tweet-timestamp { margin-top: 2px; }
+        ${OVER} :is(.${BESIDE}, .${SCROLL}) > .med-tweet .tweet-header .tweet-img { height: 36px; margin: 0 10px 0 0; }
+        ${OVER} :is(.${BESIDE}, .${SCROLL}) > .med-tweet .tweet-header .username { display: block; overflow: hidden; text-overflow: ellipsis; }
     `);
 
     const again = OTD.watch(arrange);
