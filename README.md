@@ -236,6 +236,8 @@ The tweet opened in a column keeps TweetDeck's own.
 
 A link card shows its picture also when X sends it in other sizes than the one TweetDeck reads.
 
+In TweetDeck's media window a tweet too long to fit under the picture is in a column beside it, its author over the text, where TweetDeck let it grow up over the picture; in a window narrower than 1000px it scrolls under the picture instead.
+
 A click on a video plays it right in the tweet instead of TweetDeck's media window: in its own proportions, no taller than half the screen, with the browser's controls and full screen. One video plays at a time, it pauses when scrolled away, and the volume is remembered. Ctrl+click or a middle click opens TweetDeck's window as before; GIFs play in place as TweetDeck has them.
 
 The "…" menu of a tweet with media has "Download media": photos are saved at their original size, videos and GIFs as MP4 at the best quality, named after the author and the tweet (`alice_1234567890.jpg`). For this the extension asks for the permission to download files.  

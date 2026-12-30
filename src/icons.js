@@ -107,11 +107,14 @@
             content: ""; display: block; width: 1em; height: 1em; margin-top: calc((1lh - 1em) / 2); background: ${FILL};
             -webkit-mask: var(--otd-icon) center / contain no-repeat; mask: var(--otd-icon) center / contain no-repeat;
         }
-        /* the verified badge in X's shape, grey as the other icons, in place of TweetDeck's blue picture */
-        html.otd-svg-icons :is(.sprite-verified, .sprite-verified-mini) {
+        /* the verified badge in X's shape, grey as the other icons, in place of TweetDeck's blue picture: an icon of
+           its own after a name in a row, drawn by the name itself in an opened tweet's header and in lists of people */
+        html.otd-svg-icons :is(.sprite-verified, .sprite-verified-mini), html.otd-svg-icons .badge-verified::before {
             background: ${FILL} !important; color: #536471; -webkit-mask: ${BADGE} center / contain no-repeat; mask: ${BADGE} center / contain no-repeat;
         }
-        html.dark.otd-svg-icons :is(.sprite-verified, .sprite-verified-mini) { color: var(--otd-text-2, #8899a6); }
+        html.dark.otd-svg-icons :is(.sprite-verified, .sprite-verified-mini), html.dark.otd-svg-icons .badge-verified::before { color: var(--otd-text-2, #8899a6); }
+        /* TweetDeck's is at the top of the name's box: in the middle of its line */
+        html:root.otd-svg-icons .badge-verified::before { top: 50%; transform: translateY(-50%); }
         /* the search button's margins are for the glyph on its text line, which put the icon 5px under the middle of
            the round button of the condensed bar: the icon in the middle of the button, on a line its own height */
         html.otd-svg-icons .app-header.is-condensed .app-search-fake { display: flex; align-items: center; justify-content: center; padding: 0 !important; }

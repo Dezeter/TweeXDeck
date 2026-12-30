@@ -77,6 +77,25 @@ test("the verified badge is X's, grey as the other icons, in place of TweetDeck'
     expect(await badge()).toMatchObject({ image: "picture", x: false });
 });
 
+test("the badge a name draws itself, in an opened tweet's header and lists of people, is the same, in its line's middle", async ({ page }) => {
+    await open(page);
+    const badge = () => page.evaluate(() => {
+        document.querySelector("#named") || document.querySelector(".column").insertAdjacentHTML("beforeend",
+            '<div><b class="fullname inline-block fullname-badged badge-verified position-rel" id="named">Alice</b></div>');
+        const style = getComputedStyle(document.querySelector("#named"), "::before");
+        const mask = style.maskImage || style.webkitMaskImage;
+        const line = document.querySelector("#named").getBoundingClientRect().height;
+        return { image: style.backgroundImage.startsWith("url") ? "picture" : "drawn", x: mask.includes("svg"), size: style.width,
+            // the middle of the badge from the middle of the name's line, its own transform counted in
+            off: parseFloat(style.top) + (style.transform === "none" ? 0 : new DOMMatrix(style.transform).m42) + parseFloat(style.height) / 2 - line / 2 };
+    });
+    const drawn = await badge();
+    expect(drawn).toMatchObject({ image: "drawn", x: true, size: "14px" });
+    expect(Math.abs(drawn.off)).toBeLessThanOrEqual(1);
+    await page.evaluate(() => OTD.setOn("svgIcons", false));
+    expect(await badge()).toMatchObject({ image: "picture", x: false });
+});
+
 test("every class with a shape is one of TweetDeck's icons or this extension's own, and every shape is used", () => {
     const icons = [...source.match(/const ICONS = \{([\s\S]*?)\};/)[1].matchAll(/"([\w-]+)": "([\w-]+)(?: \w+)?"/g)];
     const shapes = [...source.match(/const SHAPES = \{([\s\S]*?)\};/)[1].matchAll(/^\s+"([\w-]+)":/gm)].map(m => m[1]);
