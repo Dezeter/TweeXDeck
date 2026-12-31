@@ -140,7 +140,7 @@
     let metaPolicy = false;
     let answered = 0;
     let solver = null;
-    let theme = "", typeahead = "", accountAccess = "", upload = "", grok = "", grokHistory = "", grokTranslation = "";
+    let theme = "", typeahead = "", accountAccess = "", upload = "", grok = "", grokHistory = "", grokTranslation = "", xChat = "";
     // the columns' requests for their new tweets, by kind of column (home, list, user): how many, the last one,
     // the last one that brought tweets, and how many went without a top cursor
     const polls = new Map();
@@ -172,6 +172,7 @@
         else if(entry.kind === "grok") grok = `${String(entry.text || "").slice(0, 200)} at ${seconds(Date.now())}`;
         else if(entry.kind === "grok-translation") grokTranslation = `${String(entry.text || "").slice(0, 200)} at ${seconds(Date.now())}`;
         else if(entry.kind === "grok-history") grokHistory = `${String(entry.text || "").slice(0, 200)} at ${seconds(Date.now())}`;
+        else if(entry.kind === "xchat") xChat = `${String(entry.text || "").slice(0, 300)} at ${seconds(Date.now())}`;
         else if(entry.kind === "upload") upload = `${String(entry.text || "").slice(0, 200)} at ${seconds(Date.now())}`;
         else if(entry.kind === "spaces-player") spacesPlayer = { state: String(entry.state || ""), error: String(entry.error || "").slice(0, 80), at: Date.now(),
             chat: String(entry.chat || "").slice(0, 80), captionsAsked: String(entry.captionsAsked || "").slice(0, 80), captions: Number(entry.captions) || 0, translation: String(entry.translation || "").slice(0, 120),
@@ -445,6 +446,7 @@
             `Grok translation: ${grokTranslation || "not asked"}`,
             `Grok chat: ${grok || "not asked"}`,
             `Grok history: ${grokHistory || "not opened"}`,
+            `X chat: ${xChat || "not opened"}`,
             `Extension files not loaded: ${files.join(", ") || "none"}`,
             `Blocked by Content-Security-Policy: ${csp.size ? "" : "nothing"}`,
             ...[...csp.values()].map(v => `  ${v.directive} ${v.blocked}${v.where} ${times(v)}`),

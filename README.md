@@ -14,6 +14,7 @@ This is an independently developed fork of [OldTweetDeck by dimden](https://gith
 
 - [Auto-translation](#grok-auto-translation) of tweets with Grok, to the language you choose
 - [A chat with Grok](#grok-chat) in a panel beside the columns, with its history: "Ask Grok" under any tweet explains it
+- [X's Chat](#chat), its private messages, in a panel beside the columns
 - [X Articles](#x-articles) in columns and a reader for them, translated with Google Translate
 - [Smart cashtags](#smart-cashtags): "$Index" instead of a token's address in a tweet's text, and a card with its price and chart, as on x.com
 - [Grouped notifications](#grouped-notifications): likes, retweets and follows like on x.com
@@ -95,6 +96,7 @@ The same settings are kept in `localStorage`, so they can also be changed from t
 | Hiding replies in home columns | `OTDhideHomeReplies` |
 | Grouping notifications | `OTDgroupNotifications` |
 | Notifications on the side | `OTDsideNotifications` |
+| X's Chat in a panel | `OTDxChat` |
 | The new post box | `OTDmodernComposer` |
 | Holding a column under the pointer | `OTDpauseOnHover` |
 | A column that doesn't jump | `OTDsteadyColumns` |
@@ -257,6 +259,10 @@ Under other people's tweets there can be **Mute** and **Block** buttons, next to
 ## Notifications on the side
 
 The panel button in the notifications column's header takes it out of the row, and **Notifications** in the left menu, over "Add column", slides it out over the other columns, from the left, the whole height; the button again, Esc or a click on another column puts it away, and it takes no room meanwhile. While the column stands in the row, its icon is in the left menu already and there is no second button. The button counts what came since you last looked. It is TweetDeck's own column, updating as before, with its settings, filters and everything you do with a tweet in it. The button adds the column if there isn't one. The columns button in its header puts it back among the columns, where the panel button next to its settings sends it to the side again. With a column per account, each comes out, side by side, narrower so that all fit. Where it would cover the Grok panel, opening one closes the other.
+
+## Chat
+
+**Chat** in the left menu opens X's private messages, now end-to-end encrypted "Chat", in a panel on the right: x.com's own chat page in a frame, with X's menu hidden. The passcode and the encryption are X's page's business; the extension only lets x.com frame that page and reads nothing in it. The panel is widened by its left edge, the arrow at its top goes back to the list of chats, the window button opens the chat in a window of its own. If X refuses the frame, the panel says what X sent and offers that window.
 
 ## Columns
 
