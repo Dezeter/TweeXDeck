@@ -5,15 +5,18 @@ const { openPage, addTweetDeck, addScripts, read } = require("./helpers");
 
 test.use({ locale: "ru-RU", viewport: { width: 1400, height: 800 } });
 
-// as much of x.com's chat page as the panel touches: X's menu at the side and under it, and the chat
-const CHAT_PAGE = `<!doctype html><html><head><title>Chat / X</title></head><body>
-<header role="banner">X menu</header><main><div data-testid="dm-inbox"><a href="#">Alice</a></div></main><div data-testid="BottomBar">bar</div></body></html>`;
+// as much of x.com's chat page as the panel touches: X's menu down the side, the chat beside it and a bar under them,
+// with none of the names x.com's main app gives them
+const CHAT_PAGE = `<!doctype html><html style="height: 100%"><head><title>Chat / X</title></head><body style="display: flex; height: 100%; margin: 0">
+<div style="width: 72px; flex: none"><div style="position: fixed; top: 0; width: 72px; height: 100%"><nav><a href="/home">X</a><a href="/home">Home</a><a href="/explore">Search</a><a href="/i/chat">Chat</a></nav></div></div>
+<main style="flex: 1; min-width: 0"><div data-testid="dm-inbox"><a href="/alice">Alice</a></div></main>
+<div data-testid="BottomBar" style="position: fixed; bottom: 0">bar</div></body></html>`;
 
-async function open(page, { headers = {}, storage, scripts = [] } = {}) {
+async function open(page, { headers = {}, storage, scripts = [], body = CHAT_PAGE } = {}) {
     const asked = [];
     const chat = route => {
         asked.push(route.request().resourceType());
-        route.fulfill({ contentType: "text/html", headers, body: CHAT_PAGE });
+        route.fulfill({ contentType: "text/html", headers, body });
     };
     await openPage(page, { storage, routes: { "http://otd.test/i/chat": chat } });
     await page.evaluate(() => {
@@ -32,12 +35,41 @@ async function open(page, { headers = {}, storage, scripts = [] } = {}) {
 
 const panel = page => page.locator(".otd-chat-panel");
 const frame = page => page.frameLocator(".otd-chat-frame");
+// where the panel's room for the chat begins and ends, and where the chat page's part does, in the window
+const across = async locator => {
+    const box = await locator.boundingBox();
+    return [Math.round(box.x), Math.round(box.x + box.width)];
+};
 
-test("\"Chat\" in the left menu opens x.com's chat in a panel, without x.com's menu, and hides it with the chat kept", async ({ page }) => {
+test("X's menu at the side of its chat page is cut off, and the chat has the whole panel", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page);
+    await page.click(".otd-chat-nav");
+    const body = page.locator(".otd-chat-body");
+    await expect.poll(async () => (await across(frame(page).locator("main")))[0]).toBe((await across(body))[0]);
+    const [start, end] = await across(body);
+    expect(await across(frame(page).locator("main"))).toEqual([start, end]);
+    expect((await across(frame(page).locator("nav")))[1]).toBeLessThanOrEqual(start);
+    // and as the panel is made wider
+    await page.locator(".otd-chat-edge").focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(() => across(frame(page).locator("main"))).toEqual([start - 20, end]);
+});
+
+test("a chat page without a menu at the side is left as it is", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // a link home among the chat's words isn't X's menu
+    await open(page, { body: `<!doctype html><body style="margin: 0"><main><div data-testid="dm-inbox"><p>Lost? <a href="/home">Home</a></p></div></main></body>` });
+    await page.click(".otd-chat-nav");
+    await expect(frame(page).getByTestId("dm-inbox")).toBeVisible();
+    await page.waitForTimeout(900);
+    expect(await across(page.locator(".otd-chat-frame"))).toEqual(await across(page.locator(".otd-chat-body")));
+});
+
+test("\"Chat\" in the left menu opens x.com's chat in a panel and hides it with the chat kept", async ({ page }) => {
     const asked = await open(page);
     await page.click(".otd-chat-nav");
     await expect(frame(page).getByTestId("dm-inbox")).toBeVisible();
-    await expect(frame(page).locator("header[role=banner]")).toBeHidden();
     await expect(frame(page).getByTestId("BottomBar")).toBeHidden();
     await expect(page.locator(".otd-chat-note")).toBeHidden();
     // the columns make room for it

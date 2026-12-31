@@ -1,7 +1,7 @@
 // X's Chat, its private messages, in TweeXDeck: a panel on the right with x.com's own chat page in a frame. X's page
 // does the passcode and the encryption itself, TweeXDeck only lets x.com frame it (ruleset.json in Chrome,
-// background.js in Firefox), takes X's menu off it and reads nothing in it. "Chat" in the left menu. Where X refuses
-// the frame, the panel says what X sent and opens the chat in a window of its own. Switch "xChat". Loaded by
+// background.js in Firefox), keeps X's menu in it out of sight and reads no messages. "Chat" in the left menu. Where X
+// refuses the frame, the panel says what X sent and opens the chat in a window of its own. Switch "xChat". Loaded by
 // injection.js after otd-common.js.
 (() => {
     if(!OTD.isOn("xChat")) return;
@@ -28,14 +28,13 @@
         close: svg("M6 6l12 12M18 6L6 18"),
     };
     const ADDRESS = `${location.origin}/i/chat`;
-    // in X's page: its menu, beside the chat or under it, takes room the panel hasn't got
-    const FRAME_CSS = `header[role="banner"], [data-testid="BottomBar"] { display: none !important; }`;
 
     const report = text => document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "xchat", text }) }));
     // a chat's number is nobody's business
     const masked = path => String(path).replace(/\d{2,}/g, "{id}");
 
     let panel = null;
+    let timer = 0;
     const ui = {};
 
     const el = (tag, className, text) => {
@@ -90,6 +89,38 @@
         report(`refused the frame: ${said}`);
     }
 
+    // X's menu at the left of its page takes room the panel hasn't got. It's found by its link home, as a column of
+    // links down the side, whatever X calls its parts: hiding it by name didn't work on X's chat page
+    function menuWidth(doc) {
+        const view = doc.documentElement.clientWidth;
+        const tall = doc.documentElement.clientHeight * 0.6;
+        let column = doc.querySelector('a[href="/home"]');
+        if(!column) return 0;
+        let down = false;
+        while(column.parentElement && column.parentElement.getBoundingClientRect().width < view * 0.6) {
+            column = column.parentElement;
+            down ||= column.getBoundingClientRect().height >= tall;
+        }
+        const { right } = column.getBoundingClientRect();
+        return down && right <= view / 2 && column.querySelectorAll("a[href]").length >= 3 ? Math.round(right) : 0;
+    }
+
+    // The frame is wider than the panel by X's menu and starts as much to the left, so the menu is cut off and the chat
+    // has the whole panel. X's page draws itself anew as it goes, so it's looked at again while the panel is open.
+    // A narrow page of X's has the menu as a bar at the bottom instead, hidden. Styles set this way pass X's policy
+    function fit() {
+        let doc = null;
+        try {
+            doc = ui.frame?.contentDocument;
+        } catch(e) {}
+        if(!doc || !panel || panel.hidden || ui.frame.hidden) return;
+        doc.querySelector('[data-testid="BottomBar"]')?.style.setProperty("display", "none", "important");
+        const cut = menuWidth(doc);
+        if(cut === ui.cut) return;
+        ui.cut = cut;
+        ui.body.style.setProperty("--otd-chat-cut", `${cut}px`);
+    }
+
     // a page of x.com's in the frame can be looked at; the browser's own "blocked" page can't
     function loaded(frame) {
         if(frame !== ui.frame) return;
@@ -100,17 +131,12 @@
         if(!doc) return refused(frame);
         if(doc.URL === "about:blank") return;
         note();
-        if(!doc.getElementById("otd-chat-style")) {
-            const style = doc.createElement("style");
-            style.id = "otd-chat-style";
-            style.textContent = FRAME_CSS;
-            (doc.head || doc.documentElement).append(style);
-        }
+        fit();
         // whether X's page drew anything in there, for the diagnostics
         setTimeout(() => {
             if(frame !== ui.frame || !frame.contentDocument) return;
             const page = frame.contentDocument;
-            report(`opened ${masked(page.location.pathname)}, ${page.querySelectorAll("[data-testid]").length} parts of X's page drawn`);
+            report(`opened ${masked(page.location.pathname)}, ${page.querySelectorAll("[data-testid]").length} parts of X's page drawn, ${ui.cut || 0} px of its menu cut off`);
         }, 8000);
     }
 
@@ -168,11 +194,14 @@
         document.documentElement.classList.add("otd-chat-open");
         // Grok's panel goes, and the notifications' one where the two would overlap
         document.dispatchEvent(new CustomEvent("otd-panel-shown", { detail: "chat" }));
+        clearInterval(timer);
+        timer = setInterval(fit, 400);
     }
     // hidden, not taken down: the chat stays where it was, its passcode entered
     function hide() {
         if(!panel) return;
         panel.hidden = true;
+        clearInterval(timer);
         document.documentElement.classList.remove("otd-chat-open");
     }
     document.addEventListener("otd-panel-shown", e => {
@@ -226,8 +255,8 @@
         :root .otd-chat-panel .otd-chat-btn:focus:not(:hover) { background: none; box-shadow: none; }
         :root .otd-chat-panel .otd-chat-btn:focus-visible { outline: 2px solid var(--otd-accent, #1d9bf0); }
 
-        .otd-chat-panel .otd-chat-body { position: relative; flex: 1; min-height: 0; }
-        .otd-chat-panel .otd-chat-frame { display: block; width: 100%; height: 100%; border: 0; }
+        .otd-chat-panel .otd-chat-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+        .otd-chat-panel .otd-chat-frame { display: block; width: calc(100% + var(--otd-chat-cut, 0px)); max-width: none; height: 100%; margin-left: calc(0px - var(--otd-chat-cut, 0px)); border: 0; }
         .otd-chat-panel .otd-chat-note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; box-sizing: border-box; background: inherit; text-align: center; }
         .otd-chat-panel .otd-chat-note:has(> span:only-child) { pointer-events: none; }
         :root .otd-chat-panel .otd-chat-action { margin: 0; padding: 8px 18px; border: 1px solid var(--otd-line, rgba(136, 153, 166, .5)); border-radius: 999px; background: none; box-shadow: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
