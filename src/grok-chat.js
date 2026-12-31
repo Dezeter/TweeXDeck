@@ -376,47 +376,6 @@
         return button;
     };
 
-    // The panel's width, dragged by its left edge and kept; 0 is the usual one. The CSS holds it to what the window has
-    // room for, so a width set in a wide window doesn't cover a smaller one
-    const NARROWEST = 320;
-    function setWidth(width) {
-        if(!width) {
-            delete localStorage.OTDgrokWidth;
-            document.documentElement.style.removeProperty("--otd-grok-width");
-            return;
-        }
-        // as far as the CSS lets it go, or dragging back would start from a width that isn't there
-        width = Math.round(Math.max(NARROWEST, Math.min(width, innerWidth, Math.max(420, innerWidth - 400))));
-        localStorage.OTDgrokWidth = width;
-        document.documentElement.style.setProperty("--otd-grok-width", `${width}px`);
-    }
-
-    function edge() {
-        const handle = el("div", "", "otd-grok-edge");
-        handle.tabIndex = 0;
-        handle.title = LABEL.resize;
-        handle.setAttribute("role", "separator");
-        handle.setAttribute("aria-orientation", "vertical");
-        handle.setAttribute("aria-label", LABEL.resize);
-        handle.addEventListener("pointerdown", e => {
-            if(e.button !== 0) return;
-            e.preventDefault();
-            handle.setPointerCapture(e.pointerId);
-            document.documentElement.classList.add("otd-grok-resizing");
-        });
-        handle.addEventListener("pointermove", e => {
-            if(handle.hasPointerCapture(e.pointerId)) setWidth(innerWidth - e.clientX);
-        });
-        handle.addEventListener("lostpointercapture", () => document.documentElement.classList.remove("otd-grok-resizing"));
-        handle.addEventListener("dblclick", () => setWidth(0));
-        handle.addEventListener("keydown", e => {
-            if(e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-            e.preventDefault();
-            setWidth(panel.offsetWidth + (e.key === "ArrowLeft" ? 20 : -20));
-        });
-        return handle;
-    }
-
     function build() {
         panel = el("div", "", "otd-grok-panel");
         panel.setAttribute("role", "complementary");
@@ -470,8 +429,7 @@
         row.append(ui.input, ui.model, ui.send);
         ui.form.append(ui.attached, row);
         ui.foot.append(ui.chips, ui.form);
-        panel.append(edge(), head, ui.messages, ui.history, ui.foot);
-        if(+localStorage.OTDgrokWidth) document.documentElement.style.setProperty("--otd-grok-width", `${+localStorage.OTDgrokWidth}px`);
+        panel.append(OTD.panelEdge(panel, { name: "grok", storage: "OTDgrokWidth", title: LABEL.resize }), head, ui.messages, ui.history, ui.foot);
         document.body.append(panel);
 
         ui.fresh.addEventListener("click", () => {
@@ -518,6 +476,8 @@
         document.dispatchEvent(new CustomEvent("otd-panel-shown", { detail: "grok" }));
     }
     document.addEventListener("otd-panel-shown", e => {
+        // X's chat takes the same side (x-chat.js)
+        if(e.detail === "chat") return hide();
         const side = e.detail === "side" && panel && !panel.hidden && document.querySelector(".js-column.otd-docked");
         if(!side) return;
         const right = Math.max(...[...document.querySelectorAll(".js-column.otd-docked")].map(column => column.getBoundingClientRect().right));

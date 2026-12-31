@@ -37,6 +37,8 @@
             label: { ru: "Скрывать в домашних колонках ответы другим людям", en: "Hide replies to other people in home columns" } },
         { key: "sideNotifications", storage: "OTDsideNotifications", section: "columns",
             label: { ru: "Уведомления сбоку: кнопка «Уведомления» слева выдвигает колонку поверх остальных, чтобы она не занимала место", en: "Notifications on the side: \"Notifications\" in the left menu slides the column out over the others, so it takes no room" } },
+        { key: "xChat", storage: "OTDxChat", section: "columns",
+            label: { ru: "Чат X: «Чат» в меню слева открывает личные сообщения X панелью справа, с шифрованием и passcode самого X", en: "X Chat: \"Chat\" in the left menu opens X's private messages in a panel on the right, with X's own encryption and passcode" } },
         { key: "groupNotifications", storage: "OTDgroupNotifications", section: "columns",
             label: { ru: "Группировать лайки, ретвиты и подписки в уведомлениях", en: "Group likes, retweets and follows in notifications" } },
         { key: "pauseOnHover", storage: "OTDpauseOnHover", section: "columns",
@@ -415,5 +417,51 @@
         html.dark .dropdown-menu [data-otd-action], .dropdown-menu .is-selected [data-otd-action] { color: #fff; }
     `);
 
-    window.OTD = { UI_LANG, UI_LANG_STORAGE, UI_LANGS, BROWSER_LANG, LOCALE, VERSION, BASE_URL, FEATURES, LANG_STORAGE, FONT_STORAGE, FONTS, DENSITY_STORAGE, THEME_SYSTEM_STORAGE, MEDIA_STORAGE, isOn, setOn, setValue, onChange, isLive, htmlClassWhileOn, targetLang, label, cookie, sleep, xHeaders, chirpFor, actionsChirp, openMenuChirp, mediaFiles, notify, attachFiles, addComposerButton, jQuery, addStyle, watch };
+    // A panel on the right (Grok's, X's chat): its width, dragged by its left edge and kept in localStorage[storage];
+    // 0 is the usual one. The CSS holds it to what the window has room for, so a width set in a wide window doesn't
+    // cover a smaller one. `name` makes the classes, otd-<name>-edge for the edge and otd-<name>-resizing on <html>
+    // while it's dragged, and the --otd-<name>-width it sets
+    function panelEdge(panel, { name, storage, title, narrowest = 320 }) {
+        const root = document.documentElement;
+        const variable = `--otd-${name}-width`;
+        const resizing = `otd-${name}-resizing`;
+        function setWidth(width) {
+            if(!width) {
+                delete localStorage[storage];
+                root.style.removeProperty(variable);
+                return;
+            }
+            // as far as the CSS lets it go, or dragging back would start from a width that isn't there
+            width = Math.round(Math.max(narrowest, Math.min(width, innerWidth, Math.max(420, innerWidth - 400))));
+            localStorage[storage] = width;
+            root.style.setProperty(variable, `${width}px`);
+        }
+        if(+localStorage[storage]) root.style.setProperty(variable, `${+localStorage[storage]}px`);
+        const handle = document.createElement("div");
+        handle.className = `otd-${name}-edge`;
+        handle.tabIndex = 0;
+        handle.title = title;
+        handle.setAttribute("role", "separator");
+        handle.setAttribute("aria-orientation", "vertical");
+        handle.setAttribute("aria-label", title);
+        handle.addEventListener("pointerdown", e => {
+            if(e.button !== 0) return;
+            e.preventDefault();
+            handle.setPointerCapture(e.pointerId);
+            root.classList.add(resizing);
+        });
+        handle.addEventListener("pointermove", e => {
+            if(handle.hasPointerCapture(e.pointerId)) setWidth(innerWidth - e.clientX);
+        });
+        handle.addEventListener("lostpointercapture", () => root.classList.remove(resizing));
+        handle.addEventListener("dblclick", () => setWidth(0));
+        handle.addEventListener("keydown", e => {
+            if(e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            setWidth(panel.offsetWidth + (e.key === "ArrowLeft" ? 20 : -20));
+        });
+        return handle;
+    }
+
+    window.OTD = { UI_LANG, UI_LANG_STORAGE, UI_LANGS, BROWSER_LANG, LOCALE, VERSION, BASE_URL, FEATURES, LANG_STORAGE, FONT_STORAGE, FONTS, DENSITY_STORAGE, THEME_SYSTEM_STORAGE, MEDIA_STORAGE, isOn, setOn, setValue, onChange, isLive, htmlClassWhileOn, targetLang, label, cookie, sleep, xHeaders, chirpFor, actionsChirp, openMenuChirp, mediaFiles, notify, attachFiles, addComposerButton, jQuery, addStyle, watch, panelEdge };
 })();

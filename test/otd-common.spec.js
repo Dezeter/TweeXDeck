@@ -11,7 +11,7 @@ test("switches read and write the same localStorage keys as before", async ({ pa
         return { before, paste: localStorage.OTDpasteImages ?? null, group: localStorage.OTDgroupNotifications, unknown: (() => { try { OTD.isOn("nope"); } catch(e) { return e.message; } })() };
     });
     expect(result.before).toEqual([
-        ["lightsOut", false], ["svgIcons", true], ["modernLook", true], ["grokTranslate", true], ["articlesTranslate", true], ["spacesTranslate", true], ["hideHomeReplies", true], ["sideNotifications", true], ["groupNotifications", true],
+        ["lightsOut", false], ["svgIcons", true], ["modernLook", true], ["grokTranslate", true], ["articlesTranslate", true], ["spacesTranslate", true], ["hideHomeReplies", true], ["sideNotifications", true], ["xChat", true], ["groupNotifications", true],
         ["pauseOnHover", true], ["steadyColumns", true], ["fillGaps", true], ["selfThreads", true], ["threadsOldestFirst", true], ["skeletons", true], ["calmRefresh", true], ["tabTitle", true], ["compactHeaders", true], ["tweetPopup", true], ["collapseLong", true], ["loadAllReplies", true], ["instantReplies", true], ["grokChat", true], ["articles", true], ["smartCashtags", true],
         ["cleanLinks", true], ["absoluteTime", false], ["redraft", true], ["muteFromMenu", true], ["rowMuteBlock", false],
         ["inlineVideo", true], ["downloadMedia", true], ["copyMediaLinks", true], ["modernComposer", true], ["pasteImages", false],

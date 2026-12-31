@@ -61,6 +61,25 @@ chrome.webRequest.onResponseStarted.addListener(
     ["responseHeaders"]
 );
 
+// X's chat page in TweeXDeck's panel (x-chat.js): x.com may frame it, others may not. Of its headers only the ones
+// that forbid framing change; the rest of its Content-Security-Policy stays, as its messages are others' text
+const CHAT_PAGE = ["https://x.com/i/chat*", "https://twitter.com/i/chat*"];
+const X_PAGE = /^https:\/\/(x|twitter)\.com\//;
+chrome.webRequest.onHeadersReceived.addListener(
+    function(details) {
+        const framers = details.frameAncestors?.map(frame => frame.url) || [details.documentUrl];
+        if(!framers.length || !framers.every(url => X_PAGE.test(url))) return {};
+        const headers = details.responseHeaders.filter(header => header.name.toLowerCase() !== "x-frame-options");
+        return {
+            responseHeaders: headers.map(header => header.name.toLowerCase() === "content-security-policy"
+                ? { ...header, value: header.value.replace(/frame-ancestors[^;,\n]*/gi, "frame-ancestors 'self'") }
+                : header),
+        };
+    },
+    {urls: CHAT_PAGE, types: ["sub_frame"]},
+    extraInfoSpec
+);
+
 // Settings "blockServiceWorker": x.com's service worker script isn't loaded, so x.com can't register it again and
 // answer TweetDeck's page from its cache; kept in storage.local
 let blockServiceWorker = false;

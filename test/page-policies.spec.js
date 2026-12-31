@@ -55,6 +55,8 @@ test("Firefox's background script listens anew before each request for TweetDeck
     await firefoxBackground(page);
     const result = await page.evaluate(headers => {
         const listeners = window.__listeners;
+        // only the ones for TweetDeck's page: the chat page's has its own test (x-chat.spec.js)
+        listeners.headers = listeners.headers.filter(l => l.filter.urls.includes("https://x.com/i/tweetdeck"));
         // another extension's, which rewrites x.com's policy, listening after this one
         const other = { fn: details => ({ responseHeaders: details.responseHeaders }), filter: { urls: ["<all_urls>"] }, spec: ["blocking", "responseHeaders"] };
         listeners.headers.push(other);
@@ -88,7 +90,8 @@ test("Firefox's background script listens anew before each request for TweetDeck
 });
 
 test("Chrome's rules take the same policies off TweetDeck's page on x.com and twitter.com", () => {
-    const rules = JSON.parse(read("ruleset.json")).filter(rule => rule.action.type === "modifyHeaders");
+    // the chat page's rule is x-chat.spec.js's
+    const rules = JSON.parse(read("ruleset.json")).filter(rule => rule.action.type === "modifyHeaders" && rule.condition.urlFilter);
     expect(rules.map(rule => rule.condition.urlFilter).sort()).toEqual(["https://twitter.com/i/tweetdeck", "https://x.com/i/tweetdeck"]);
     for(const rule of rules) {
         const removed = rule.action.responseHeaders.filter(h => h.operation === "remove").map(h => h.header);

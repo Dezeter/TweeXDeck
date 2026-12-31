@@ -38,13 +38,13 @@
         nav?.classList.toggle("is-selected", open);
         nav?.setAttribute("aria-expanded", String(open));
         count();
-        // the Grok panel closes where the two would overlap (grok-chat.js)
+        // a panel on the right closes where the two would overlap (grok-chat.js, x-chat.js)
         if(open) document.dispatchEvent(new CustomEvent("otd-panel-shown", { detail: "side" }));
     }
     document.addEventListener("otd-panel-shown", e => {
-        const grok = document.querySelector(".otd-grok-panel:not([hidden])");
-        if(e.detail !== "grok" || !open || !grok) return;
-        if(columns().some(column => column.getBoundingClientRect().right + 24 > grok.getBoundingClientRect().left + 1)) setOpen(false);
+        const right = document.querySelector(".otd-grok-panel:not([hidden]), .otd-chat-panel:not([hidden])");
+        if((e.detail !== "grok" && e.detail !== "chat") || !open || !right) return;
+        if(columns().some(column => column.getBoundingClientRect().right + 24 > right.getBoundingClientRect().left + 1)) setOpen(false);
     });
 
     function setDocked(value) {
