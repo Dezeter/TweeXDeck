@@ -21,8 +21,8 @@
             limit: "Лимит Grok на этом аккаунте исчерпан, попробуйте позже", until: time => `Лимит Grok на этом аккаунте исчерпан до ${time}`,
             refused: status => `X не пускает к Grok (HTTP ${status})`, failed: status => `Grok не ответил (HTTP ${status})`,
             noChat: status => `X не начал чат с Grok (${status ? `HTTP ${status}` : "нет номера чата"})`, offline: "Нет связи с Grok",
-            empty: "Grok ничего не ответил", emptyWith: name => `${name} ничего не ответил, выберите другую модель`,
-            model: "Модель Grok", auto: "Авто", resize: "Ширина панели: тяните край, двойной клик вернёт прежнюю", picture: "Grok сделал картинку, она в этом чате на x.com",
+            empty: "Grok ничего не ответил",
+            resize: "Ширина панели: тяните край, двойной клик вернёт прежнюю", picture: "Grok сделал картинку, она в этом чате на x.com",
         },
         en: {
             ask: "Ask Grok", askKey: "Ask Grok (G)", title: "Grok", fresh: "New chat", past: "Chat history", site: "Open on x.com",
@@ -36,8 +36,8 @@
             limit: "This account's Grok limit is used up, try again later", until: time => `This account's Grok limit is used up till ${time}`,
             refused: status => `X doesn't let you to Grok (HTTP ${status})`, failed: status => `Grok didn't answer (HTTP ${status})`,
             noChat: status => `X didn't start a Grok chat (${status ? `HTTP ${status}` : "no chat number"})`, offline: "Couldn't reach Grok",
-            empty: "Grok answered nothing", emptyWith: name => `${name} answered nothing, pick another model`,
-            model: "Grok model", auto: "Auto", resize: "Panel width: drag the edge, double-click for the usual one", picture: "Grok made a picture, it's in this chat on x.com",
+            empty: "Grok answered nothing",
+            resize: "Panel width: drag the edge, double-click for the usual one", picture: "Grok made a picture, it's in this chat on x.com",
         },
     });
 
@@ -98,7 +98,9 @@
 
     // add_response.json at grok.x.com, as x.com's app asked it, then at api.x.com, where the translation is
     // (grok-translate.js), then on x.com itself: the next one when an address isn't there. Without a model X picks its
-    // own, and one is named when picked in the panel, or if X says the request is wrong without it
+    // own, and one is named only if X says the request is wrong without it. There's no picking a model in the panel:
+    // in January 2027 every name add_response took answered as the same Grok, and x.com's modes (Fast, Expert) weren't
+    // read from any field
     const ENDPOINTS = [
         { host: `grok.${location.hostname}`, path: "/2/grok/add_response.json" },
         { host: `api.${location.hostname}`, path: "/2/grok/add_response.json" },
@@ -107,16 +109,11 @@
     const MODEL = "grok-3";
     let endpoint = 0, model = "";
 
-    // The models the panel offers, by the names add_response took in December 2026 (to one it doesn't know it answers
-    // with nothing); "" leaves the choice to X
-    const MODELS = [["", LABEL.auto], ["grok-4", "Grok 4"], ["grok-3", "Grok 3"]];
-    const picked = () => MODELS.some(([id]) => id === localStorage.OTDgrokModel) ? localStorage.OTDgrokModel : "";
-
-    async function addResponse(conversationId, responses, chosen, signal) {
+    async function addResponse(conversationId, responses, signal) {
         let last = failure(0, "no answer");
         for(let tries = 0; tries < ENDPOINTS.length + 1; tries++) {
             const at = ENDPOINTS[endpoint];
-            const option = chosen || model;
+            const option = model;
             const body = {
                 responses, systemPromptName: "", conversationId,
                 ...(option ? { grokModelOptionId: option } : {}),
@@ -415,18 +412,9 @@
         const row = el("div", "", "otd-grok-compose");
         ui.input = el("textarea", "", "otd-grok-input");
         ui.input.rows = 1;
-        ui.model = el("select", "", "otd-grok-model");
-        ui.model.title = LABEL.model;
-        ui.model.setAttribute("aria-label", LABEL.model);
-        for(const [id, name] of MODELS) ui.model.add(new Option(name, id));
-        ui.model.value = picked();
-        ui.model.addEventListener("change", () => {
-            localStorage.OTDgrokModel = ui.model.value;
-            ui.input.focus();
-        });
         ui.send = el("button", "", "otd-grok-send");
         ui.send.type = "submit";
-        row.append(ui.input, ui.model, ui.send);
+        row.append(ui.input, ui.send);
         ui.form.append(ui.attached, row);
         ui.foot.append(ui.chips, ui.form);
         panel.append(OTD.panelEdge(panel, { name: "grok", storage: "OTDgrokWidth", title: LABEL.resize }), head, ui.messages, ui.history, ui.foot);
@@ -701,11 +689,10 @@
             if(stick) follow(turn);
         };
         let error = null;
-        const chosen = picked();
         try {
             mine.id ||= await createConversation(controller.signal);
             const before = mine.turns.slice(0, mine.turns.indexOf(turn));
-            const { res, host } = await addResponse(mine.id, [...asX(before), fromUser(turn.message)], chosen, controller.signal);
+            const { res, host } = await addResponse(mine.id, [...asX(before), fromUser(turn.message)], controller.signal);
             const split = jsonObjects(object => {
                 heard(object, turn, seen);
                 frame ||= requestAnimationFrame(draw);
@@ -719,8 +706,8 @@
             }
             split(decoder.decode());
             report(turn.answer
-                ? `answered by ${host}${chosen ? ` with ${chosen}` : ""}, ${turn.answer.length} characters`
-                : `no words from ${host}${chosen ? ` with ${chosen}` : ""}${turn.problem ? `: ${turn.problem.slice(0, 120)}` : `, the answer's fields: ${[...seen.keys].join(", ") || "none"}; tags: ${[...seen.tags].join(", ") || "none"}`}`);
+                ? `answered by ${host}, ${turn.answer.length} characters`
+                : `no words from ${host}${turn.problem ? `: ${turn.problem.slice(0, 120)}` : `, the answer's fields: ${[...seen.keys].join(", ") || "none"}; tags: ${[...seen.tags].join(", ") || "none"}`}`);
         } catch(e) {
             if(controller.signal.aborted) turn.stopped = true;
             else {
@@ -738,7 +725,7 @@
             else if(error.status) turn.error = LABEL.failed(error.status);
             else turn.error = LABEL.offline;
         } else if(turn.problem) turn.error = turn.problem;
-        else if(!turn.answer && !turn.stopped && !turn.picture) turn.error = chosen ? LABEL.emptyWith(MODELS.find(([id]) => id === chosen)[1]) : LABEL.empty;
+        else if(!turn.answer && !turn.stopped && !turn.picture) turn.error = LABEL.empty;
         if(turn.answer) {
             mine.at = Date.now();
             OTD.grokHistory?.save(mine);
@@ -990,9 +977,6 @@
         :root .otd-grok-panel .otd-grok-drop:hover { background: var(--g-softer); color: var(--g-text); }
         .otd-grok-panel .otd-grok-compose { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px; }
         .otd-grok-panel .otd-grok-form .otd-grok-input { flex: 1; box-sizing: border-box; height: 32px; min-height: 32px; max-height: 160px; margin: 0; padding: 5px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; line-height: 22px; outline: none; resize: none; }
-        .otd-grok-panel .otd-grok-model { flex: none; width: auto; height: 32px; margin: 0; padding: 0 18px 0 6px; border: 0; border-radius: 8px; appearance: none; background: transparent url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="#8899a6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg>')}") right 4px center no-repeat; box-shadow: none; color: var(--g-dim); font: inherit; font-size: 13px; line-height: 32px; cursor: pointer; }
-        .otd-grok-panel .otd-grok-model:hover, .otd-grok-panel .otd-grok-model:focus-visible { color: var(--g-text); }
-        .otd-grok-panel .otd-grok-model option { background: var(--g-bg); color: var(--g-text); }
         :root .otd-grok-panel .otd-grok-send { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 7px; box-sizing: border-box; border: 0; border-radius: 50%; background: var(--g-fill); box-shadow: none; color: #fff; cursor: pointer; }
         :root .otd-grok-panel .otd-grok-send:not(:disabled):hover { filter: brightness(1.1); }
         :root .otd-grok-panel .otd-grok-send:disabled { background: var(--g-softer); color: var(--g-dim); cursor: default; }
