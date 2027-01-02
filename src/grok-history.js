@@ -226,10 +226,13 @@
         return [...chats.values()];
     }
 
-    // what was said before, sent along with a question to a chat grok.com hasn't: the latest of it
+    // what was said before, sent along with a question to a chat grok.com hasn't: how it began (that's where a
+    // chat is told how to go about things) and the latest of the rest
     function continued(before, message) {
-        const said = before.filter(turn => turn.answer).map(turn => `Me: ${turn.message.slice(0, 1200)}\nGrok: ${turn.answer.slice(0, 1200)}`);
+        const [first, ...said] = before.filter(turn => turn.answer)
+            .map((turn, i) => `Me: ${turn.message.slice(0, i ? 1200 : 12000)}\nGrok: ${turn.answer.slice(0, 1200)}`);
         while(said.length > 1 && said.join("\n").length > 6000) said.shift();
+        if(first) said.unshift(first);
         return said.length ? `Earlier in this chat:\n${said.join("\n")}\n\nNow: ${message}` : message;
     }
 

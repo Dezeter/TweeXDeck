@@ -399,10 +399,10 @@ test("the chat the tweet in the box goes to is chosen; pinned, it gets every twe
 
 test("a pinned chat grok.com hasn't: the pin moves to the chat it goes on in, and the next tweet goes there too", async ({ page }) => {
     // a chat of the Grok before 5.39.0, kept in the browser only
-    const before = "1876543210987654321";
+    const before = "1876543210987654321", rules = `Ты - редактор. ${"Правило. ".repeat(300)}Конец правил.`;
     const { sockets } = await open(page, {
         storage: {
-            OTDgrokChats: JSON.stringify([{ id: before, at: Date.now() - 1000, turns: [{ question: "Ты - редактор", message: "Ты - редактор", post: null, answer: "Хорошо.", pictures: [] }] }]),
+            OTDgrokChats: JSON.stringify([{ id: before, at: Date.now() - 1000, turns: [{ question: "Ты - редактор", message: rules, post: null, answer: "Хорошо.", pictures: [] }] }]),
             OTDgrokPin: JSON.stringify({ id: before, title: "Ты - редактор" }),
         },
         replies: [{ error: { message: "boom" } }, [word("Раз.")], [word("Два.")]],
@@ -416,7 +416,8 @@ test("a pinned chat grok.com hasn't: the pin moves to the chat it goes on in, an
     expect(await kept()).toEqual([before, [before]]);
     await panel(page).locator(".otd-grok-retry").click();
     await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Хорошо.", "Раз."]);
-    expect(sockets[1].question).toMatch(/^Earlier in this chat:\nMe: Ты - редактор\nGrok: Хорошо\./);
+    // how it began goes whole
+    expect(sockets[1].question).toContain(`Earlier in this chat:\nMe: ${rules}\nGrok: Хорошо.\n\nNow: `);
     expect(await kept()).toEqual([CHAT(2), [CHAT(2)]]);
 
     await panel(page).locator(".otd-grok-close").click();
