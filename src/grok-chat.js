@@ -775,8 +775,9 @@
                 event: type => seen.events.add(type),
             }, controller.signal);
             // a picture: taken from the answer as grok.com saved it, or else from what came
+            // (also for a kind of chunk not known, as how a picture comes isn't)
             const other = [...seen.kinds].join(", ");
-            if(turn.picture || seen.pictures.size || /card|image|attach|media|file|render/i.test(other) || /<grok:render[^>]*image/i.test(turn.answer)) {
+            if(turn.picture || seen.pictures.size || other || /<grok:render[^>]*image/i.test(turn.answer)) {
                 try {
                     turn.pictures = await OTD.grokHistory.answered(mine.id, text, controller.signal);
                 } catch(e) {}

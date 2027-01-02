@@ -109,7 +109,7 @@
     function scan(value, found, depth = 0) {
         if(depth > 8 || !value) return found;
         if(typeof value === "string") {
-            if(value[0] === "{" && value.includes("imageUrl")) {
+            if(value[0] === "{" && /imageUrl|image_url/.test(value)) {
                 try {
                     scan(JSON.parse(value), found, depth + 1);
                 } catch(e) {}
@@ -117,8 +117,8 @@
             return found;
         }
         if(typeof value !== "object") return found;
-        const path = String(value.imageUrl || "").match(PICTURE)?.[1];
-        if(path) found.set(value.imageUuid || path, { path, hidden: !!value.moderated, title: String(value.imageTitle || "") });
+        const path = String(value.imageUrl || value.image_url || "").match(PICTURE)?.[1];
+        if(path) found.set(value.imageUuid || value.image_uuid || path, { path, hidden: !!value.moderated, title: String(value.imageTitle || "") });
         for(const child of Object.values(value)) scan(child, found, depth + 1);
         return found;
     }
