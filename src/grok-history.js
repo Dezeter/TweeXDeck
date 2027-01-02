@@ -128,6 +128,21 @@
         }
     }
 
+    // the chat G sends tweets to, when one is pinned for it: this account's, {id, title}
+    const pinKey = () => storageKey().replace("OTDgrokChats", "OTDgrokPin");
+    function pinned() {
+        try {
+            const chat = JSON.parse(localStorage[pinKey()] || "null");
+            return chat?.id ? chat : null;
+        } catch(e) {
+            return null;
+        }
+    }
+    function pin(chat) {
+        if(chat) localStorage[pinKey()] = JSON.stringify({ id: chat.id, title: chat.title });
+        else delete localStorage[pinKey()];
+    }
+
     // --- grok.com's -----------------------------------------------------------
     const unknown = (what, data) => {
         report("grok-history", `${what}: the answer's fields: ${Object.keys(data || {}).join(", ") || "none"}`);
@@ -218,5 +233,5 @@
         return [...entries.values()].sort((a, b) => b.at - a.at);
     }
 
-    OTD.grokHistory = { saved, save, remote, load, merge, continued };
+    OTD.grokHistory = { saved, save, remote, load, merge, continued, pinned, pin };
 })();
