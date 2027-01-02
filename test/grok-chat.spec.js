@@ -16,7 +16,7 @@ const header = text => ({ channel: "CHANNEL_ASSISTANT_NOTETAKER_HEADER", text })
 // a picture's card, as a saved answer has it, and a chunk of it as it comes
 const card = (imageUrl, extra) => JSON.stringify({ id: "c1", type: "render_edited_image", cardType: "generated_image_card", image_chunk: { imageUuid: "img-1", imageUrl, progress: 100, moderated: false, imageTitle: "Красный круг", ...extra } });
 const drawing = (imageUrl, extra) => ({ raw: { card_attachment: { json_data: card(imageUrl, extra) } } });
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8DAwMDAxMDAwAAADgsBA4rNTGYAAAAASUVORK5CYII=", "base64");
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGO4qa0NRAwQCgAj6gS9G2okigAAAABJRU5ErkJggg==", "base64");
 
 // `replies`: what each question gets in turn: the chunks' texts, or { say, hold, drop, error, status, details }, or
 // { refuse } for a connection turned away; `keys`: grokAccountJwtQuery's answers, the last one going on; `list`:
