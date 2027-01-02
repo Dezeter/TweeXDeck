@@ -114,6 +114,52 @@ test("a refresh's tweets older than the column's newest: kept for For you, dropp
     })).toEqual({ forYou: ["2000", "500"], home: ["2000"] });
 });
 
+test("its refresh button, in For you's header only: another selection in place of the one shown, X told what that was", async ({ page }) => {
+    await openDeck(page);
+    await addScripts(page, "src/otd-common.js", "src/for-you.js");
+    await page.evaluate(() => {
+        const user = { id_str: "10", screen_name: "alice", name: "alice", profile_image_url_https: "", entities: {} };
+        const chirp = id => window.__client.processTweet({ id_str: String(id), full_text: `tweet ${id}`, text: "", created_at: new Date(Date.UTC(2026, 9, 1, 0, 0, id)).toUTCString(), source: "web", user, entities: { hashtags: [], symbols: [], urls: [], user_mentions: [] } });
+        window.__sent = [];
+        document.addEventListener("otd-foryou-refresh", e => window.__sent.push(JSON.parse(e.detail)));
+        // a column as the page draws it, its pollers and the parts of TweetDeck's column the button works with
+        const column = window.__column = {
+            state: "polling", updateArray: [chirp(30), chirp(20)], cleared: 5, calls: [],
+            getFeeds: () => [feed],
+            model: { getClearedTimestamp: () => column.cleared, setClearedTimestamp: t => { column.cleared = t; } },
+            ui: { showIsUpdatingMessage: () => column.calls.push("updating") },
+            truncate: n => { column.calls.push(`truncate ${n}`); column.updateArray = []; },
+            backfill: () => { column.calls.push("backfill"); column.state = "backfill_loading"; },
+        };
+        const feed = TD.storage.feedController.getOrCreateFeed("home", "twitter", "twitter:1", { otdTimeline: "foryou" });
+        const poller = window.__poller = TD.controller.feedManager.addFeed(feed);
+        poller.forgetAll = () => column.calls.push("forget");
+        poller.requestsInFlight = 1;
+        const home = { getFeeds: () => [TD.storage.feedController.getOrCreateFeed("home", "twitter", "twitter:1", {})] };
+        TD.controller.columnManager.get = key => ({ foryou: column, home })[key];
+        const row = document.createElement("div");
+        row.className = "js-app-columns";
+        row.innerHTML = ["foryou", "home"].map(key => `<section class="js-column column" data-column="${key}"><header class="column-header"><div class="column-header-links"></div></header><div class="js-column-scroller" style="height:50px;overflow:auto"></div></section>`).join("");
+        document.body.append(row);
+    });
+    const button = page.locator("[data-column=foryou] .otd-refresh-btn");
+    await expect(button).toHaveAttribute("title", /For you|подборку/);
+    await expect(page.locator(".otd-refresh-btn")).toHaveCount(1);
+    await button.click();
+    await expect(button).toHaveClass(/is-loading/);
+    // an answer on its way is waited for
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => __column.calls)).toEqual([]);
+    await page.evaluate(() => { __poller.requestsInFlight = 0; });
+    await expect.poll(() => page.evaluate(() => __column.calls)).toEqual(["forget", "truncate 0", "updating", "backfill"]);
+    expect(await page.evaluate(() => [__sent, __column.cleared])).toEqual([[{ user: "1", seen: ["30", "20"] }], 0]);
+    // pressed again while it loads: nothing
+    await button.click();
+    await page.evaluate(() => { __column.state = "polling"; });
+    await expect(button).not.toHaveClass(/is-loading/);
+    expect(await page.evaluate(() => __column.calls.length)).toBe(4);
+});
+
 // interception.js, X's pages and GraphQL stubbed: x.com's homepage with its features, main.js with HomeTimeline's id
 const CORS = { "access-control-allow-origin": "http://otd.test", "access-control-allow-credentials": "true" };
 const HOME = '<html><head><script src="https://abs.twimg.com/responsive-web/client-web/main.abc123.js"></script></head><body><script>window.__INITIAL_STATE__={"featureSwitch":{"defaultConfig":{"f_a":{"value":true},"f_b":{"value":false}},"user":{"config":{"f_b":{"value":true}}}}};</script></body></html>';
@@ -191,6 +237,23 @@ test("For you asks X's HomeTimeline by x.com's id and features; new ones by its 
     asked.length = 0;
     expect(await ask(page, "&since_id=30")).toEqual([50, 40]);
     expect(asked.map(a => [a.method, a.path, a.variables.cursor ?? null])).toEqual([["GET", "/i/api/graphql/cWF3cqWadLlIXA6KJWhcew/HomeLatestTimeline", null]]);
+});
+
+test("after the refresh button, the request from the start tells X what was shown, once", async ({ page }) => {
+    const asked = await openSender(page, [
+        [200, timeline([30, 20], "T1", "B1")],
+        [200, timeline([50, 40], "T2", "B2")],
+        [200, timeline([60], "T3", "B3")],
+    ]);
+    await ask(page, "&otd_timeline=foryou");
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent("otd-foryou-refresh", { detail: JSON.stringify({ user: "1", seen: ["30", "20"] }) })));
+    expect(await ask(page, "&otd_timeline=foryou")).toEqual([50, 40]);
+    await ask(page, "&otd_timeline=foryou");
+    expect(asked.filter(a => a.variables).map(a => [a.variables.cursor ?? null, a.variables.requestContext, a.variables.seenTweetIds])).toEqual([
+        [null, "launch", []],
+        [null, "launch", ["30", "20"]],
+        [null, "launch", []],
+    ]);
 });
 
 test("For you's new tweets at most every refreshInterval; further down before a first page, nothing", async ({ page }) => {
