@@ -25,7 +25,7 @@
             notLinked: "Grok для этого аккаунта ещё не подключён: откройте его один раз на x.com",
             into: "В чат", to: "Чат, куда отправить пост", pin: "Всегда отправлять посты в этот чат", unpin: "Открепить этот чат",
             mode: "Режим Grok", auto: "Авто", autoHint: "Grok сам решает, сколько думать", fast: "Быстрый", fastHint: "Быстрые ответы", expert: "Эксперт", expertHint: "Думает дольше",
-            resize: "Ширина панели: тяните край, двойной клик вернёт прежнюю", picture: "Grok сделал картинку, она в этом чате на x.com",
+            resize: "Ширина панели: тяните край, двойной клик вернёт прежнюю", picture: "Grok сделал картинку, она в этом чате на x.com", openPicture: "Открыть картинку",
         },
         en: {
             ask: "Ask Grok", askKey: "Ask Grok (G)", title: "Grok", fresh: "New chat", past: "Chat history", site: "Open on x.com",
@@ -42,7 +42,7 @@
             notLinked: "Grok isn't set up for this account yet: open it once on x.com",
             into: "To", to: "Chat the post goes to", pin: "Always send posts to this chat", unpin: "Unpin this chat",
             mode: "Grok mode", auto: "Auto", autoHint: "Grok decides how long to think", fast: "Fast", fastHint: "Quick answers", expert: "Expert", expertHint: "Thinks longer",
-            resize: "Panel width: drag the edge, double-click for the usual one", picture: "Grok made a picture, it's in this chat on x.com",
+            resize: "Panel width: drag the edge, double-click for the usual one", picture: "Grok made a picture, it's in this chat on x.com", openPicture: "Open the picture",
         },
     });
 
@@ -160,8 +160,12 @@
         }
     }
 
+    // the kinds of a chunk that has no picture to look for
+    const PLAIN = ["text", "metadata", "tool_usage_card", "tool_result", "phase_marker", "ui_layout"];
     // A chunk of the answer: its words, the headers of what Grok does while it thinks, a picture it made
     function heard(chunk, turn, seen) {
+        OTD.grokHistory?.scan(chunk, seen.pictures);
+        for(const kind of Object.keys(chunk)) if(!PLAIN.includes(kind)) seen.kinds.add(kind);
         for(const part of [chunk.tool_usage_card, chunk.tool_result]) {
             if(Object.keys(part || {}).some(key => /image_?gen|generate_?image|imagine/i.test(key))) turn.picture = true;
         }
@@ -520,13 +524,41 @@
         const mark = el("span", "", "otd-grok-mark");
         mark.innerHTML = ICON;
         const answer = el("div", "", "otd-grok-answer");
+        const pictures = el("div", "", "otd-grok-pictures");
         const words = el("div", "", "otd-grok-words"), note = el("div", "", "otd-grok-note"), tail = el("div", "", "otd-grok-tail");
-        answer.append(words, note, tail);
+        answer.append(words, pictures, note, tail);
         reply.append(mark, answer);
         node.append(mine, reply);
-        drawn.set(turn, { words, note, tail });
+        drawn.set(turn, { words, pictures, note, tail });
         paintTurn(turn);
         return node;
+    }
+
+    // the pictures Grok made, each a link to open it by itself
+    function paintPictures(box, turn) {
+        const pictures = turn.pictures || [];
+        const key = pictures.map(picture => picture.path).join(" ");
+        if((box.dataset.key || "") === key) return;
+        box.dataset.key = key;
+        box.textContent = "";
+        for(const { path, title } of pictures) {
+            const node = el("a", "", "otd-grok-picture");
+            node.target = "_blank";
+            node.rel = "noopener";
+            node.title = title || LABEL.openPicture;
+            const image = el("img");
+            image.alt = title || "";
+            node.append(image);
+            box.append(node);
+            // what fits of it comes into view, the answer's start staying
+            image.addEventListener("load", () => {
+                if(chat.turns.at(-1) === turn) follow(turn);
+            });
+            OTD.grokHistory.picture(path).then(url => {
+                image.src = url;
+                node.href = url;
+            }, () => node.replaceWith(el("div", LABEL.picture, "otd-grok-note")));
+        }
     }
 
     // an answer as it is now: coming, come, or what stopped it
@@ -534,6 +566,7 @@
         const at = drawn.get(turn);
         if(!at) return;
         markdown(at.words, turn.answer);
+        paintPictures(at.pictures, turn);
         at.note.textContent = "";
         at.note.classList.toggle("otd-grok-typing", !!turn.live && !turn.answer);
         if(turn.live) {
@@ -543,7 +576,7 @@
                 at.note.append(dots, el("span", turn.doing || LABEL.thinking));
             }
         } else if(turn.stopped) at.note.textContent = LABEL.stopped;
-        else if(turn.picture) at.note.textContent = LABEL.picture;
+        else if(turn.picture && !turn.pictures?.length) at.note.textContent = LABEL.picture;
         at.tail.textContent = "";
         if(turn.live) return;
         if(turn.error) {
@@ -705,7 +738,7 @@
         const turn = { question, message: attached ? [question, attached.block].filter(Boolean).join("\n\n") : question, post: attached?.card || null, answer: "" };
         attached = null;
         // a question nothing came of goes when the next is asked
-        chat.turns = chat.turns.filter(t => t.answer);
+        chat.turns = chat.turns.filter(t => t.answer || t.picture || t.pictures?.length);
         chat.turns.push(turn);
         showChat();
         run(chat, turn);
@@ -713,8 +746,8 @@
 
     async function run(mine, turn) {
         const controller = running = new AbortController();
-        const seen = { channels: new Set(), events: new Set(), step: "", header: "" };
-        Object.assign(turn, { live: true, doing: "", picture: false });
+        const seen = { channels: new Set(), events: new Set(), kinds: new Set(), pictures: new Map(), step: "", header: "" };
+        Object.assign(turn, { live: true, doing: "", picture: false, pictures: [] });
         paintTurn(turn);
         paint();
         toBottom();
@@ -741,8 +774,19 @@
                 },
                 event: type => seen.events.add(type),
             }, controller.signal);
-            report(turn.answer ? `answered in ${mode}, ${turn.answer.length} characters`
-                : `no words in ${mode}, channels: ${[...seen.channels].join(", ") || "none"}; events: ${[...seen.events].join(", ")}`);
+            // a picture: taken from the answer as grok.com saved it, or else from what came
+            // (also for a kind of chunk not known, as how a picture comes isn't)
+            const other = [...seen.kinds].join(", ");
+            if(turn.picture || seen.pictures.size || other || /<grok:render[^>]*image/i.test(turn.answer)) {
+                try {
+                    turn.pictures = await OTD.grokHistory.answered(mine.id, text, controller.signal);
+                } catch(e) {}
+                if(!turn.pictures.length) turn.pictures = OTD.grokHistory.visible(seen.pictures);
+            }
+            const count = turn.pictures.length ? `, pictures: ${turn.pictures.length}` : "";
+            report((turn.answer ? `answered in ${mode}, ${turn.answer.length} characters${count}`
+                : `no words in ${mode}${count}, channels: ${[...seen.channels].join(", ") || "none"}; events: ${[...seen.events].join(", ")}`)
+                + (other ? `; chunks: ${other}` : ""));
         } catch(e) {
             if(controller.signal.aborted) turn.stopped = true;
             else {
@@ -759,8 +803,8 @@
             else if(error.status) turn.error = LABEL.failed(error.status);
             else if(error.said) turn.error = LABEL.said(error.said);
             else turn.error = LABEL.offline;
-        } else if(!turn.answer && !turn.stopped && !turn.picture) turn.error = LABEL.empty;
-        if(turn.answer) {
+        } else if(!turn.answer && !turn.stopped && !turn.picture && !turn.pictures.length) turn.error = LABEL.empty;
+        if(turn.answer || turn.pictures.length) {
             mine.at = Date.now();
             OTD.grokHistory?.save(mine);
         }
@@ -825,12 +869,15 @@
 
     async function openEntry(entry) {
         if(entry.id === chat.id && !chat.failed) return showChat();
-        // one started here, not gone on with anywhere else since
-        if(entry.chat && !(entry.at > entry.chat.at + 60000)) return openChat(entry.chat);
+        // one started here, not gone on with anywhere else since, and not from before its pictures were kept
+        const old = CHAT_ID.test(entry.id) && entry.chat?.turns.some(turn => !turn.pictures);
+        if(entry.chat && !old && !(entry.at > entry.chat.at + 60000)) return openChat(entry.chat);
         const next = { id: entry.id, at: entry.at, turns: [], loading: true };
         openChat(next);
         try {
             next.turns = await OTD.grokHistory.load(entry.id);
+            // the tweets' cards as they were kept here, with their pictures
+            for(const turn of next.turns) turn.post = entry.chat?.turns.find(t => t.message === turn.message)?.post || turn.post;
         } catch(e) {
             if(entry.chat) next.turns = entry.chat.turns;
             else next.failed = true;
@@ -970,6 +1017,11 @@
         .otd-grok-panel .otd-grok-reply { display: flex; gap: 10px; }
         .otd-grok-panel .otd-grok-mark { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--g-accent); }
         .otd-grok-panel .otd-grok-answer { flex: 1; min-width: 0; user-select: text; }
+        .otd-grok-panel .otd-grok-pictures { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+        .otd-grok-panel .otd-grok-pictures:not(:empty) { margin: 0 0 10px; }
+        .otd-grok-panel .otd-grok-picture { display: block; max-width: 100%; }
+        .otd-grok-panel .otd-grok-picture img { display: block; max-width: 100%; max-height: 420px; border: 1px solid var(--g-line); border-radius: 14px; }
+        .otd-grok-panel .otd-grok-picture img:not([src]) { width: 240px; height: 240px; background: var(--g-soft); }
         .otd-grok-panel .otd-grok-answer p, .otd-grok-panel .otd-grok-answer ul, .otd-grok-panel .otd-grok-answer ol, .otd-grok-panel .otd-grok-answer pre { margin: 0 0 10px; }
         .otd-grok-panel .otd-grok-answer ul { padding-left: 1.3em; list-style: disc; }
         .otd-grok-panel .otd-grok-answer ol { padding-left: 1.5em; list-style: decimal; }
