@@ -1026,6 +1026,13 @@ const HOME_TIMELINE_ID = "-X_hcgQzmHGl29-UXxz4sw";
 // POST as x.com sends it (a GET came back without a body), its cursors one top and one bottom for each account,
 // as x.com keeps them. It's asked for new tweets at most every refreshInterval, as TweetDeck asks for its home
 // timelines every few seconds.
+// what was in the column as its refresh button was pressed (for-you.js), by account: sent with the request from the
+// start that follows, as x.com tells what it showed, for X to pick others
+const seenForYou = {};
+document.addEventListener("otd-foryou-refresh", e => {
+    const { user, seen } = JSON.parse(e.detail);
+    seenForYou[user] = seen;
+});
 async function sendForYou(xhr) {
     const user = xhr.storage.user_id;
     const top = `foryou-${user}-top`, bottom = `foryou-${user}-bottom`;
@@ -1045,6 +1052,9 @@ async function sendForYou(xhr) {
             variables.requestContext = "ptr";
             xhr.storage.topKey = top;
         }
+    } else if (seenForYou[user]) {
+        variables.seenTweetIds = seenForYou[user];
+        delete seenForYou[user];
     }
     timings.foryou[user] = Date.now();
     let status = 0, text = "", url = `https://${location.hostname}/i/api/graphql/HomeTimeline`, error = "";

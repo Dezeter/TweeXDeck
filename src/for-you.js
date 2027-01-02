@@ -2,7 +2,8 @@
 // - For you, X's algorithmic timeline: interception.js asks X's HomeTimeline for its tweets instead of
 //   HomeLatestTimeline. X's picks aren't in order of time, and TweetDeck keeps a column in that order: the ones a
 //   refresh brings that are older than the column's newest go where their time puts them, instead of being dropped,
-//   as TweetDeck drops what isn't newer from a timeline it asks for what's newer. Its icon sparkles;
+//   as TweetDeck drops what isn't newer from a timeline it asks for what's newer. Its icon sparkles, and its header
+//   has a button for a new selection in place of the one shown;
 // - Spaces, the Spaces of the people the user follows, live and to come: spaces.js draws them in the column, and
 //   interception.js answers its requests for tweets empty without asking X. Its icon audio lines.
 // Each is TweetDeck's own home column with a mark in its feed's metadata (otdTimeline), so TweetDeck keeps, polls,
@@ -105,6 +106,8 @@
     function keepAll(poller) {
         if(poller && !poller.otdKeepAll && KINDS[markOf(poller.feed)]?.keepAll) {
             poller.otdKeepAll = true;
+            // the span of time it asks about, which an answer with few tweets narrows
+            poller.otdWhole = poller.intervalOfPossibility;
             poller.processRestResult = (known, request, chirps) => ({ chirps, isGappy: false });
         }
         return poller;
@@ -119,4 +122,82 @@
             return keepAll(addFeed.apply(this, arguments));
         };
     }
+
+    // For you's refresh button, in its column's header: a new selection from X in place of the one shown. TweetDeck's
+    // own reload only shows again what the poller keeps, and new picks put in by their time would hide among the old
+    // ones, so the poller forgets its tweets and the column loads from the start. interception.js is told what was
+    // there, to ask X for others, as x.com does
+    const LABEL = OTD.label({ ru: { refresh: "Обновить подборку" }, en: { refresh: "Refresh For you" } });
+    const columnOf = section => {
+        try {
+            return manager.get(section.dataset.column);
+        } catch(e) {
+            return null;
+        }
+    };
+    function refresh(section, button) {
+        const column = columnOf(section);
+        if(!column || button.classList.contains("is-loading") || column.state === "backfill_loading") return;
+        button.classList.add("is-loading");
+        const pollers = column.getFeeds().map(feed => feeds.getPoller(feed.getKey())).filter(Boolean);
+        const until = Date.now() + 30000;
+        const done = () => button.classList.remove("is-loading");
+        const wait = (ready, then) => ready() || Date.now() > until ? then() : setTimeout(wait, 100, ready, then);
+        // an answer on its way would be all the column got
+        wait(() => !pollers.some(poller => poller.requestsInFlight > 0), () => {
+            try {
+                const user = column.getFeeds()[0].getAccountKey().split(":")[1];
+                const seen = column.updateArray.slice(0, 40).map(chirp => chirp.getMainTweet?.().id ?? chirp.id);
+                document.dispatchEvent(new CustomEvent("otd-foryou-refresh", { detail: JSON.stringify({ user, seen }) }));
+                for(const poller of pollers) {
+                    poller.forgetAll();
+                    poller.intervalOfPossibility = poller.otdWhole ?? poller.intervalOfPossibility;
+                }
+                // a column cleared before would hide the picks older than that
+                if(column.model.getClearedTimestamp()) column.model.setClearedTimestamp(0);
+                const scroller = section.querySelector(".js-column-scroller");
+                scroller?.classList.remove("otd-held");
+                column.truncate(0);
+                if(scroller) scroller.scrollTop = 0;
+                // TweetDeck's own placeholder, which loading.js turns into shapes, and into a retry if X doesn't answer
+                column.ui.showIsUpdatingMessage();
+                column.backfill();
+                wait(() => column.state !== "backfill_loading", done);
+            } catch(e) {
+                console.error("[otd] For you refresh", e);
+                done();
+            }
+        });
+    }
+    function addButtons() {
+        for(const section of document.querySelectorAll(".js-app-columns > .js-column[data-column]")) {
+            const links = section.querySelector(".column-header .column-header-links");
+            if(!links || links.querySelector(".otd-refresh-btn") || kindOf(columnOf(section)) !== KINDS.foryou) continue;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "column-header-link otd-refresh-btn";
+            button.title = LABEL.refresh;
+            button.setAttribute("aria-label", LABEL.refresh);
+            button.addEventListener("click", e => {
+                // TweetDeck's header scrolls its column to the top
+                e.preventDefault();
+                e.stopPropagation();
+                refresh(section, button);
+            });
+            links.prepend(button);
+        }
+    }
+    OTD.watch(addButtons);
+
+    const ICON = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4"/></svg>')}")`;
+    OTD.addStyle(`
+        .column-header .otd-refresh-btn { display: inline-block; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--otd-text-2, #8899a6); vertical-align: middle; position: relative; top: -4px; cursor: pointer; }
+        html.otd-modern .column-header .otd-refresh-btn { top: -6px; }
+        .column-header .otd-refresh-btn::before { content: ""; display: block; width: 18px; height: 18px; margin: auto; background: currentColor; -webkit-mask: ${ICON} center / contain no-repeat; mask: ${ICON} center / contain no-repeat; }
+        .column-header .otd-refresh-btn:hover { background: var(--otd-ghost-hover, rgba(127, 127, 127, .2)); color: var(--otd-text, inherit); }
+        .column-header .otd-refresh-btn.is-loading { cursor: default; }
+        .column-header .otd-refresh-btn.is-loading::before { animation: otd-refresh-spin .8s linear infinite; }
+        @keyframes otd-refresh-spin { to { transform: rotate(1turn); } }
+        @media (prefers-reduced-motion: reduce) { .column-header .otd-refresh-btn.is-loading::before { animation: none; opacity: .5; } }
+    `);
 })();
