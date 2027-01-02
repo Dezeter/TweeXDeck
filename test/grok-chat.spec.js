@@ -397,6 +397,38 @@ test("the chat the tweet in the box goes to is chosen; pinned, it gets every twe
     await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Объяснение."]);
 });
 
+test("a pinned chat grok.com hasn't: the pin moves to the chat it goes on in, and the next tweet goes there too", async ({ page }) => {
+    // a chat of the Grok before 5.39.0, kept in the browser only
+    const before = "1876543210987654321";
+    const { sockets } = await open(page, {
+        storage: {
+            OTDgrokChats: JSON.stringify([{ id: before, at: Date.now() - 1000, turns: [{ question: "Ты - редактор", message: "Ты - редактор", post: null, answer: "Хорошо.", pictures: [] }] }]),
+            OTDgrokPin: JSON.stringify({ id: before, title: "Ты - редактор" }),
+        },
+        replies: [{ error: { message: "boom" } }, [word("Раз.")], [word("Два.")]],
+    });
+    const kept = () => page.evaluate(() => [JSON.parse(localStorage.OTDgrokPin).id, JSON.parse(localStorage.OTDgrokChats).map(c => c.id)]);
+    await ask(page, "100");
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Хорошо."]);
+    await panel(page).locator("textarea").press("Enter");
+    // nothing came of it: the chat and the pin are as they were, what was said goes along again
+    await expect(panel(page).locator(".otd-grok-error")).toBeVisible();
+    expect(await kept()).toEqual([before, [before]]);
+    await panel(page).locator(".otd-grok-retry").click();
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Хорошо.", "Раз."]);
+    expect(sockets[1].question).toMatch(/^Earlier in this chat:\nMe: Ты - редактор\nGrok: Хорошо\./);
+    expect(await kept()).toEqual([CHAT(2), [CHAT(2)]]);
+
+    await panel(page).locator(".otd-grok-close").click();
+    await ask(page, "700");
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Хорошо.", "Раз."]);
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-words").nth(2)).toHaveText("Два.");
+    expect(sockets[2].session.x_grok.conversation_id).toBe(CHAT(2));
+    expect(sockets[2].question).toMatch(/^A post on X by @bob/);
+    expect(await reported(page)).toContain("a chat grok.com hasn't went on in a new one there");
+});
+
 test("G asks about the tweet under the pointer or the selected one, not while typing", async ({ page }) => {
     await open(page, { replies: [[word("Про котов.")]] });
     await page.mouse.move(1000, 700);

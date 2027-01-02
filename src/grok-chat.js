@@ -761,13 +761,23 @@
         };
         let error = null;
         const mode = picked();
+        const from = mine.id, conversation = CHAT_ID.test(from) ? from : "";
+        // what grok.com calls the chat from now on: a pin on it goes along, or it'd be the old one for good
+        const moveTo = id => {
+            const pin = OTD.grokHistory.pinned();
+            if(mine.id && pin?.id === mine.id) OTD.grokHistory.pin({ ...pin, id });
+            mine.id = id;
+        };
         try {
-            const conversation = CHAT_ID.test(mine.id) ? mine.id : "";
             const before = mine.turns.slice(0, mine.turns.indexOf(turn));
             // a chat grok.com hasn't goes on in a new one there, with what was said
             const text = conversation ? turn.message : OTD.grokHistory.continued(before, turn.message);
             await converse({ mode, conversation, text }, {
-                chat: id => mine.id = id,
+                chat: id => {
+                    if(from && id !== from) report(conversation ? "grok.com began another chat instead of going on with this one"
+                        : "a chat grok.com hasn't went on in a new one there");
+                    moveTo(id);
+                },
                 chunk: chunk => {
                     heard(chunk, turn, seen);
                     frame ||= requestAnimationFrame(draw);
@@ -804,10 +814,12 @@
             else if(error.said) turn.error = LABEL.said(error.said);
             else turn.error = LABEL.offline;
         } else if(!turn.answer && !turn.stopped && !turn.picture && !turn.pictures.length) turn.error = LABEL.empty;
+        // of a chat grok.com hasn't: the one kept here gives way to the new one, and stays if nothing came of it
+        const only = from && !conversation;
         if(turn.answer || turn.pictures.length) {
             mine.at = Date.now();
-            OTD.grokHistory?.save(mine);
-        }
+            OTD.grokHistory?.save(mine, only ? from : "");
+        } else if(only && !turn.picture) moveTo(from);
         // another chat is in the panel by now
         if(running !== controller) return;
         running = null;

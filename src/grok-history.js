@@ -170,11 +170,11 @@
             return [];
         }
     }
-    // the latest 30, the oldest going first when the storage is full
-    function save(chat) {
+    // the latest 30, the oldest going first when the storage is full. was: the id it had before, no longer kept
+    function save(chat, was) {
         const turns = chat.turns.filter(t => t.answer || t.pictures?.length)
             .map(({ question, message, post, answer, pictures = [] }) => ({ question, message, post, answer, pictures }));
-        const list = [{ id: chat.id, at: chat.at, turns }, ...saved().filter(c => c.id !== chat.id)].slice(0, 30);
+        const list = [{ id: chat.id, at: chat.at, turns }, ...saved().filter(c => c.id !== chat.id && c.id !== was)].slice(0, 30);
         while(list.length) {
             try {
                 localStorage[storageKey()] = JSON.stringify(list);
