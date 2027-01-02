@@ -13,6 +13,10 @@ const CHAT = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 const word = text => ({ channel: "CHANNEL_ASSISTANT_RESPONSE", text });
 const header = text => ({ channel: "CHANNEL_ASSISTANT_NOTETAKER_HEADER", text });
+// a picture's card, as a saved answer has it, and a chunk of it as it comes
+const card = (imageUrl, extra) => JSON.stringify({ id: "c1", type: "render_edited_image", cardType: "generated_image_card", image_chunk: { imageUuid: "img-1", imageUrl, progress: 100, moderated: false, imageTitle: "Красный круг", ...extra } });
+const drawing = (imageUrl, extra) => ({ raw: { card_attachment: { json_data: card(imageUrl, extra) } } });
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8DAwMDAxMDAwAAADgsBA4rNTGYAAAAASUVORK5CYII=", "base64");
 
 // `replies`: what each question gets in turn: the chunks' texts, or { say, hold, drop, error, status, details }, or
 // { refuse } for a connection turned away; `keys`: grokAccountJwtQuery's answers, the last one going on; `list`:
@@ -42,7 +46,7 @@ async function open(page, { storage, replies = [], keys = [account()], list = [2
                 const reply = replies.shift() || { error: { message: "no reply prepared" } };
                 socket.say({ type: "conversation.attached", conversation: { id: socket.session.x_grok.conversation_id || CHAT(++chatsMade) } });
                 if(reply.error) return socket.say({ type: "error", error: reply.error });
-                for(const text of reply.say || reply) socket.chunk(text);
+                for(const text of reply.say || reply) text.raw ? socket.say({ type: "response.chunk", chunk: text.raw }) : socket.chunk(text);
                 if(reply.drop) return ws.close({ code: 1011 });
                 if(!reply.hold) socket.done(reply.status, reply.details);
             } else if(event.type === "response.cancel") socket.cancelled = true;
@@ -61,6 +65,7 @@ async function open(page, { storage, replies = [], keys = [account()], list = [2
         if(request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
         const url = new URL(request.url());
         asked.push({ url: request.url(), headers: request.headers(), body: JSON.parse(request.postData() || "null") });
+        if(url.hostname === "assets.grok.com") return route.fulfill({ status: 200, headers, contentType: "image/png", body: PNG });
         const json = ([status, body]) => route.fulfill({ status, headers, contentType: "application/json", body: JSON.stringify(body) });
         if(url.pathname.endsWith("/grokAccountJwtQuery")) return json(keys.length > 1 ? keys.shift() : keys[0]);
         if(url.pathname === "/rest/app-chat/conversations") return json(list);
@@ -69,7 +74,7 @@ async function open(page, { storage, replies = [], keys = [account()], list = [2
         return json(what === "response-node" ? [200, { responseNodes: messages[id].map(({ responseId, sender, parentResponseId }) => ({ responseId, sender, parentResponseId })), inflightResponses: [] }]
             : [200, { responses: messages[id] }]);
     };
-    await openPage(page, { storage, routes: { "https://api.otd.test/": handler, "https://grok.com/": handler } });
+    await openPage(page, { storage, routes: { "https://api.otd.test/": handler, "https://grok.com/": handler, "https://assets.grok.com/": handler } });
     await page.evaluate(() => {
         window.solveChallenge = async (path, method) => `tid:${method}:${path}`;
         document.cookie = "ct0=csrf123";
@@ -166,6 +171,66 @@ test("\"Ask Grok\" under a tweet explains it at once: the tweet goes with the qu
     await expect.poll(async () => (await reported(page)).at(-1)).toMatch(/^answered in auto, \d+ characters$/);
     // neither the key nor the account's number is in the report
     expect(JSON.stringify(await page.evaluate(() => window.__told))).not.toMatch(/eyJ|u-1/);
+});
+
+const pictured = (path, extra) => [
+    { responseId: "r1", sender: "human", message: "нарисуй круг", parentResponseId: "", createTime: "2027-01-01T10:00:00Z" },
+    { responseId: "r2", sender: "assistant", message: "Готово.", parentResponseId: "r1", createTime: "2027-01-01T10:00:09Z", generatedImageUrls: [], cardAttachmentsJson: [card(path, extra)] },
+];
+const assets = asked => asked.filter(a => a.url.startsWith("https://assets.grok.com/"));
+
+test("a picture Grok made shows in the answer, as grok.com saved it, fetched with the key", async ({ page }) => {
+    const { asked } = await open(page, {
+        replies: [[word("Готово."), drawing("users/u-1/generated/g-1-part-0/image.jpg", { progress: 40 })]],
+        messages: { [CHAT(1)]: pictured("users/u-1/generated/g-1/image.jpg") },
+    });
+    await page.click(".otd-grok-nav");
+    await panel(page).locator("textarea").fill("нарисуй круг");
+    await panel(page).locator("textarea").press("Enter");
+    const image = panel(page).locator(".otd-grok-picture img");
+    await expect(image).toHaveAttribute("src", /^blob:/);
+    await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBe(2);
+    await expect(panel(page).locator(".otd-grok-picture")).toHaveAttribute("title", "Красный круг");
+    await expect(panel(page).locator(".otd-grok-picture")).toHaveAttribute("href", /^blob:/);
+    await expect(panel(page).locator(".otd-grok-note")).toHaveText("");
+    expect(assets(asked).map(a => [a.url, a.headers.authorization])).toEqual([["https://assets.grok.com/users/u-1/generated/g-1/image.jpg", `Bearer ${KEY}`]]);
+    expect(await reported(page)).toContain("answered in auto, 7 characters, pictures: 1; chunks: card_attachment");
+    // kept with the chat
+    expect(await page.evaluate(() => JSON.parse(localStorage.OTDgrokChats)[0].turns[0].pictures)).toEqual([{ path: "users/u-1/generated/g-1/image.jpg", title: "Красный круг" }]);
+});
+
+test("without the saved answer the picture is the one that came; a hidden one is said to be on x.com; only grok.com's are fetched", async ({ page }) => {
+    const { asked } = await open(page, { replies: [
+        [word("Вот."), drawing("users/u-1/generated/g-2/image.jpg")],
+        [drawing("https://evil.example/users/u-1/generated/g-3/image.jpg"), { raw: { tool_result: { image_gen: {} } } }],
+        [word("Нельзя."), drawing("users/u-1/generated/g-4/image.jpg", { moderated: true }), { raw: { tool_result: { image_gen: {} } } }],
+    ] });
+    await page.click(".otd-grok-nav");
+    const say = async text => {
+        await panel(page).locator("textarea").fill(text);
+        await panel(page).locator("textarea").press("Enter");
+    };
+    await say("раз");
+    await expect(panel(page).locator(".otd-grok-picture img")).toHaveAttribute("src", /^blob:/);
+    await say("два");
+    await expect(panel(page).locator(".otd-grok-note").nth(1)).toHaveText("Grok сделал картинку, она в этом чате на x.com");
+    await say("три");
+    await expect(panel(page).locator(".otd-grok-note").nth(2)).toHaveText("Grok сделал картинку, она в этом чате на x.com");
+    await expect(panel(page).locator(".otd-grok-picture")).toHaveCount(1);
+    expect(assets(asked).map(a => a.url)).toEqual(["https://assets.grok.com/users/u-1/generated/g-2/image.jpg"]);
+});
+
+test("a chat kept from before its pictures were: opened as grok.com has it, its tweet's card as kept", async ({ page }) => {
+    const post = { id: "100", screenName: "alice", name: "ALICE", url: "https://x.com/alice/status/100", text: "Cats", avatar: "", image: "" };
+    await open(page, {
+        storage: { OTDgrokChats: JSON.stringify([{ id: CHAT(5), at: Date.now(), turns: [{ question: "нарисуй круг", message: "нарисуй круг", post, answer: "Готово." }] }]) },
+        messages: { [CHAT(5)]: pictured("users/u-1/generated/g-5/image.jpg") },
+    });
+    await page.click(".otd-grok-nav");
+    await panel(page).locator(".otd-grok-past").click();
+    await panel(page).locator(".otd-grok-item").click();
+    await expect(panel(page).locator(".otd-grok-picture img")).toHaveAttribute("src", /^blob:/);
+    await expect(panel(page).locator(".otd-grok-card-handle")).toHaveText("@alice");
 });
 
 test("while Grok thinks, what it says it's doing shows in place of the answer", async ({ page }) => {

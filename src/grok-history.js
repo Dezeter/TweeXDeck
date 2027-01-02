@@ -101,6 +101,62 @@
     }
     OTD.grok = { socket, rest, uuid, forget: () => { kept = null; } };
 
+    // --- the pictures ---------------------------------------------------------
+    const ASSETS = "https://assets.grok.com/";
+    const PICTURE = /^(?:https:\/\/assets\.grok\.com\/)?(users\/[\w-]+\/(?:[\w-]+\/)+[\w.-]+\.(?:jpe?g|png|webp))$/i;
+    // the pictures of an answer, wherever grok.com puts them: the image_chunk of a card (in a saved answer, a piece
+    // of JSON as text), by its uuid, written again as it's drawn, so the last one stays
+    function scan(value, found, depth = 0) {
+        if(depth > 8 || !value) return found;
+        if(typeof value === "string") {
+            if(value[0] === "{" && value.includes("imageUrl")) {
+                try {
+                    scan(JSON.parse(value), found, depth + 1);
+                } catch(e) {}
+            }
+            return found;
+        }
+        if(typeof value !== "object") return found;
+        const path = String(value.imageUrl || "").match(PICTURE)?.[1];
+        if(path) found.set(value.imageUuid || path, { path, hidden: !!value.moderated, title: String(value.imageTitle || "") });
+        for(const child of Object.values(value)) scan(child, found, depth + 1);
+        return found;
+    }
+    // those to show: not the ones Grok hid
+    const visible = found => [...found.values()].filter(p => !p.hidden).map(({ path, title }) => ({ path, title }));
+    function picturesOf(response) {
+        const found = scan(response.cardAttachmentsJson, new Map());
+        for(const url of response.generatedImageUrls || []) {
+            const path = String(url).match(PICTURE)?.[1];
+            if(path && ![...found.values()].some(p => p.path === path)) found.set(path, { path, title: "" });
+        }
+        return visible(found);
+    }
+    // a picture as an address the page can show: assets.grok.com gives it with the key, which an <img> doesn't send.
+    // Each is fetched once
+    const fetched = new Map();
+    async function fetchPicture(path) {
+        if(!PICTURE.test(path)) throw new Error("not a picture of grok.com's");
+        for(let again = false; ; again = true) {
+            const { token } = await account();
+            const res = await fetch(ASSETS + path, { credentials: "omit", headers: { authorization: `Bearer ${token}`, "x-xai-token-auth": "x-user" } });
+            if(res.ok) return URL.createObjectURL(await res.blob());
+            if(!again && (res.status === 401 || res.status === 403)) {
+                kept = null;
+                continue;
+            }
+            report("grok", `picture: HTTP ${res.status}`);
+            throw failure(res.status);
+        }
+    }
+    function picture(path) {
+        if(!fetched.has(path)) fetched.set(path, fetchPicture(path).catch(e => {
+            fetched.delete(path);
+            throw e;
+        }));
+        return fetched.get(path);
+    }
+
     // --- the ones started here ------------------------------------------------
     // a list for each account x.com is logged into, as its chats are that account's
     function storageKey() {
@@ -116,7 +172,8 @@
     }
     // the latest 30, the oldest going first when the storage is full
     function save(chat) {
-        const turns = chat.turns.filter(t => t.answer).map(({ question, message, post, answer }) => ({ question, message, post, answer }));
+        const turns = chat.turns.filter(t => t.answer || t.pictures?.length)
+            .map(({ question, message, post, answer, pictures = [] }) => ({ question, message, post, answer, pictures }));
         const list = [{ id: chat.id, at: chat.at, turns }, ...saved().filter(c => c.id !== chat.id)].slice(0, 30);
         while(list.length) {
             try {
@@ -186,8 +243,8 @@
             : { question: message, message, post: null, answer: "" };
     }
 
-    // one chat's turns, the oldest first: of a chat with its questions asked again, the branch of its latest message
-    async function load(id, signal) {
+    // a chat's messages as grok.com has them
+    async function responses(id, signal) {
         const at = `/rest/app-chat/conversations/${encodeURIComponent(id)}`;
         const tree = await rest(`${at}/response-node?includeThreads=true`, { signal });
         if(!Array.isArray(tree.responseNodes)) throw unknown("no messages of a chat", tree);
@@ -195,8 +252,22 @@
         if(!ids.length) return [];
         const data = await rest(`${at}/load-responses`, { body: { responseIds: ids }, signal });
         if(!data.responses?.length) throw unknown("no messages of a chat", data);
-        const byId = new Map(data.responses.map(response => [response.responseId, response]));
-        let last = data.responses.reduce((a, b) => Date.parse(b.createTime) >= Date.parse(a.createTime) ? b : a);
+        return data.responses;
+    }
+
+    // the pictures of the answer to a message just sent
+    async function answered(id, sent, signal) {
+        const all = await responses(id, signal);
+        const question = all.filter(r => /^(human|user)$/i.test(r.sender) && String(r.message || "").trim() === sent.trim()).at(-1);
+        return question ? all.filter(r => r.parentResponseId === question.responseId).flatMap(picturesOf) : [];
+    }
+
+    // one chat's turns, the oldest first: of a chat with its questions asked again, the branch of its latest message
+    async function load(id, signal) {
+        const all = await responses(id, signal);
+        if(!all.length) return [];
+        const byId = new Map(all.map(response => [response.responseId, response]));
+        let last = all.reduce((a, b) => Date.parse(b.createTime) >= Date.parse(a.createTime) ? b : a);
         const thread = [];
         for(; last && !thread.includes(last); last = byId.get(last.parentResponseId)) thread.unshift(last);
         const turns = [];
@@ -204,10 +275,12 @@
             const message = String(response.message || "");
             if(/^(human|user)$/i.test(response.sender)) turns.push(asked(message));
             else {
-                const picture = !!response.generatedImageUrls?.length;
+                const pictures = picturesOf(response);
+                // one Grok hid, or in a shape not known: said to be on x.com
+                const picture = !!(pictures.length || response.generatedImageUrls?.length || String(response.cardAttachmentsJson || "").includes("image_chunk"));
                 if(!message && !picture) continue;
                 if(!turns.length || turns.at(-1).answer || turns.at(-1).picture) turns.push({ question: "", message: "", post: null, answer: "" });
-                Object.assign(turns.at(-1), { answer: message, picture });
+                Object.assign(turns.at(-1), { answer: message, picture, pictures });
             }
         }
         return turns;
@@ -233,5 +306,5 @@
         return [...entries.values()].sort((a, b) => b.at - a.at);
     }
 
-    OTD.grokHistory = { saved, save, remote, load, merge, continued, pinned, pin };
+    OTD.grokHistory = { saved, save, remote, load, merge, continued, pinned, pin, scan, visible, answered, picture };
 })();
