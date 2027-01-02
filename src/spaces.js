@@ -63,8 +63,8 @@
     const LANG = LABELS[OTD.UI_LANG] ? OTD.UI_LANG : "en";
     const T = LABELS[LANG];
     const plurals = new Intl.PluralRules(LANG);
-    const clock = new Intl.DateTimeFormat(LANG, { hour: "2-digit", minute: "2-digit" });
-    const dated = new Intl.DateTimeFormat(LANG, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const clock = new Intl.DateTimeFormat(LANG, { hour: "2-digit", minute: "2-digit", ...OTD.clock() });
+    const dated = new Intl.DateTimeFormat(LANG, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", ...OTD.clock() });
     const count = new Intl.NumberFormat(LANG);
 
     const LIVE_EVERY = 60 * 1000;

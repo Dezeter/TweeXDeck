@@ -844,7 +844,7 @@
         return at >= today ? LABEL.today : at >= today - 864e5 ? LABEL.yesterday : LABEL.earlier;
     };
     const timeOf = at => new Date(at).toLocaleString(OTD.LOCALE, new Date(at).toDateString() === new Date().toDateString()
-        ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" });
+        ? { hour: "2-digit", minute: "2-digit", ...OTD.clock() } : { day: "numeric", month: "short" });
 
     function drawList() {
         const query = ui.search.value.trim().toLowerCase();

@@ -112,6 +112,7 @@ The same settings are kept in `localStorage`, so they can also be changed from t
 | Smart cashtags | `OTDsmartCashtags` |
 | Links straight to the site | `OTDcleanLinks` |
 | Exact tweet times (off by default, `'1'` turns it on) | `OTDabsoluteTime` |
+| 24-hour clock instead of AM and PM (off by default, `'1'` turns it on) | `OTDhour24` |
 | "Redraft" in your tweet's menu | `OTDredraft` |
 | "Mute #hashtag" and "Mute tweets from …" in the tweet menu | `OTDmuteFromMenu` |
 | Mute and Block buttons under tweets (off by default, `'1'` turns it on) | `OTDrowMuteBlock` |
@@ -224,6 +225,8 @@ A click on a name opens TweetDeck's own window with the profile. When X refuses 
 
 Tweet times can show the time and date instead of "5m": "14:05" for today, "26 окт., 14:05" this year, "26.10.2025" before, in your browser's language. This one is off by default, switch it on in [Settings](#settings).
 
+**24-hour clock** (Settings → TweeXDeck → Appearance, off by default) writes "14:05" instead of "2:05 PM": the time of an opened tweet, of a scheduled post and of "Tweet at …", and TweeXDeck's own times. The picker of a scheduled post's time takes hours from 0 to 23 and has no AM/PM button.
+
 ## Media
 
 How a tweet's photos and videos show in a column is the column's own "Media preview size", in its options (the sliders over its title):
@@ -318,6 +321,7 @@ Settings → TweeXDeck → Appearance has, in one place:
 - **Column width**, flex included (see [Columns](#columns)).
 - **Density**: TweetDeck's compact one, or comfortable, with more room around a tweet and its text from 15px, for reading a few columns rather than many.
 - **Font** (see [Font](#font)).
+- **24-hour clock** instead of AM and PM (see [Links and time](#links-and-time)).
 - **New icons**: TweetDeck's icon font replaced by sharp SVG icons in x.com's style, from [Lucide](https://lucide.dev). A liked heart stays red and filled, a retweet green; the verified badge is X's, in grey; the icons Lucide has no match for (the bird, switches, other badges) keep the font.
 
 TweetDeck's look is also brought up to today's accessibility standards (WCAG 2.2 AA) where it fell short, with the "Better readability" switch:
