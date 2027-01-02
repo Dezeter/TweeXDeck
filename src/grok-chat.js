@@ -25,6 +25,7 @@
             notLinked: "Grok для этого аккаунта ещё не подключён: откройте его один раз на x.com",
             into: "В чат", to: "Чат, куда отправить пост", pin: "Всегда отправлять посты в этот чат", unpin: "Открепить этот чат",
             mode: "Режим Grok", auto: "Авто", autoHint: "Grok сам решает, сколько думать", fast: "Быстрый", fastHint: "Быстрые ответы", expert: "Эксперт", expertHint: "Думает дольше",
+            remove: "Удалить чат", sure: "Удалить?", notRemoved: "Не получилось удалить чат",
             resize: "Ширина панели: тяните край, двойной клик вернёт прежнюю", picture: "Grok сделал картинку, она в этом чате на x.com", openPicture: "Открыть картинку",
         },
         en: {
@@ -42,6 +43,7 @@
             notLinked: "Grok isn't set up for this account yet: open it once on x.com",
             into: "To", to: "Chat the post goes to", pin: "Always send posts to this chat", unpin: "Unpin this chat",
             mode: "Grok mode", auto: "Auto", autoHint: "Grok decides how long to think", fast: "Fast", fastHint: "Quick answers", expert: "Expert", expertHint: "Thinks longer",
+            remove: "Delete chat", sure: "Delete?", notRemoved: "Couldn't delete the chat",
             resize: "Panel width: drag the edge, double-click for the usual one", picture: "Grok made a picture, it's in this chat on x.com", openPicture: "Open the picture",
         },
     });
@@ -60,6 +62,7 @@
         copy: line("M9 9h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM5 15H4.8a.8.8 0 0 1-.8-.8V5a1 1 0 0 1 1-1h9.2c.4 0 .8.4.8.8V5"),
         retry: line("M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4h-4"),
         pin: line("M9 4h6l-1 6 3 3.5H7l3-3.5zM12 13.5V20"),
+        trash: line("M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v5.5M14 10.5v5.5"),
     };
     const SITE = "https://x.com/i/grok";
 
@@ -678,7 +681,7 @@
         if(Date.now() - theirsAt < 60000) return;
         theirsAt = Date.now();
         try {
-            theirs = await OTD.grokHistory.remote();
+            theirs = await askList();
         } catch(e) {
             return;
         }
@@ -814,6 +817,8 @@
             else if(error.said) turn.error = LABEL.said(error.said);
             else turn.error = LABEL.offline;
         } else if(!turn.answer && !turn.stopped && !turn.picture && !turn.pictures.length) turn.error = LABEL.empty;
+        // deleted while it was answering: not to be kept again
+        if(mine.gone) return;
         // of a chat grok.com hasn't: the one kept here gives way to the new one, and stays if nothing came of it
         const only = from && !conversation;
         if(turn.answer || turn.pictures.length) {
@@ -831,6 +836,9 @@
 
     // --- the past chats -------------------------------------------------------
     let listed = [], listState = "";
+    // deleted here: a list of grok.com's asked for before that still has them
+    const removed = new Set();
+    const askList = async () => (await OTD.grokHistory.remote()).filter(c => !removed.has(c.id));
     const dayOf = at => {
         const today = new Date().setHours(0, 0, 0, 0);
         return at >= today ? LABEL.today : at >= today - 864e5 ? LABEL.yesterday : LABEL.earlier;
@@ -851,10 +859,68 @@
             if(entry.id === chat.id) item.setAttribute("aria-current", "true");
             item.append(el("span", entry.title || LABEL.untitled, "otd-grok-item-title"), el("span", entry.at ? timeOf(entry.at) : "", "otd-grok-item-time"));
             item.addEventListener("click", () => openEntry(entry));
-            ui.list.append(item);
+            const row = el("div", "", "otd-grok-row");
+            row.append(item, removal(entry, row));
+            ui.list.append(row);
         }
         ui.listNote.textContent = listState === "loading" ? LABEL.loading : listState === "failed" ? LABEL.remoteFailed
-            : found.length ? "" : query ? LABEL.nothing : LABEL.noChats;
+            : listState === "kept" ? LABEL.notRemoved : found.length ? "" : query ? LABEL.nothing : LABEL.noChats;
+    }
+
+    // the button that deletes a chat, asking first in its own place
+    function removal(entry, row) {
+        const button = iconButton("otd-grok-btn otd-grok-delete", ICONS.trash, LABEL.remove);
+        const ask = sure => {
+            button.classList.toggle("otd-grok-sure", sure);
+            if(sure) button.textContent = LABEL.sure;
+            else button.innerHTML = ICONS.trash;
+            button.title = sure ? LABEL.sure : LABEL.remove;
+            button.setAttribute("aria-label", button.title);
+        };
+        row.addEventListener("mouseleave", () => ask(false));
+        button.addEventListener("blur", () => ask(false));
+        button.addEventListener("click", e => {
+            // the second click of a double one isn't the answer
+            if(e.detail > 1) return;
+            if(!button.classList.contains("otd-grok-sure")) return ask(true);
+            button.disabled = true;
+            remove(entry);
+        });
+        return button;
+    }
+
+    // from grok.com too, where it is there
+    async function remove(entry) {
+        const store = OTD.grokHistory;
+        const current = chat.id === entry.id;
+        try {
+            if(CHAT_ID.test(entry.id)) {
+                try {
+                    await store.trash(entry.id);
+                } catch(e) {
+                    // not found and not listed: deleted there already
+                    if(e.status !== 404 || theirs.some(c => c.id === entry.id)) throw e;
+                }
+            }
+            removed.add(entry.id);
+            if(chat.id === entry.id) {
+                chat.gone = true;
+                running?.abort();
+                running = null;
+                chat = newChat();
+            }
+            store.drop(entry.id);
+            theirs = theirs.filter(c => c.id !== entry.id);
+            listed = listed.filter(c => c.id !== entry.id);
+            if(listState === "kept") listState = "";
+        } catch(e) {
+            listState = "kept";
+        }
+        if(view === "history") {
+            const top = ui.list.scrollTop;
+            drawList();
+            ui.list.scrollTop = top;
+        } else if(current && removed.has(entry.id)) showChat();
     }
 
     // what's kept here, then x.com's own list added to it
@@ -869,7 +935,7 @@
         drawList();
         ui.search.focus({ preventScroll: true });
         try {
-            theirs = await store.remote();
+            theirs = await askList();
             theirsAt = Date.now();
             listed = store.merge(store.saved(), theirs);
             listState = "";
@@ -1103,9 +1169,14 @@
         .otd-grok-panel .otd-grok-history .otd-grok-search:focus { border-color: var(--g-accent); }
         .otd-grok-panel .otd-grok-list { min-height: 0; overflow-y: auto; }
         .otd-grok-panel .otd-grok-day { padding: 10px 10px 4px; color: var(--g-dim); font-size: 12px; font-weight: 700; }
-        :root .otd-grok-panel .otd-grok-item { display: flex; align-items: baseline; gap: 10px; width: 100%; margin: 0; padding: 9px 10px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-        :root .otd-grok-panel .otd-grok-item:hover { background: var(--g-soft); }
+        :root .otd-grok-panel .otd-grok-item { display: flex; flex: 1; align-items: baseline; gap: 10px; min-width: 0; margin: 0; padding: 9px 10px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        .otd-grok-panel .otd-grok-row { display: flex; align-items: center; border-radius: 10px; }
+        .otd-grok-panel .otd-grok-row:hover { background: var(--g-soft); }
         :root .otd-grok-panel .otd-grok-item[aria-current=true] { background: var(--g-tint); }
+        :root .otd-grok-panel .otd-grok-row .otd-grok-delete { flex: none; width: 30px; height: 30px; margin: 0 4px 0 2px; padding: 6px; opacity: 0; }
+        :root .otd-grok-panel .otd-grok-row:hover .otd-grok-delete, :root .otd-grok-panel .otd-grok-row .otd-grok-delete:focus-visible { opacity: 1; }
+        :root .otd-grok-panel .otd-grok-row .otd-grok-delete:hover { color: #f4212e; }
+        :root .otd-grok-panel .otd-grok-row .otd-grok-delete.otd-grok-sure { width: auto; padding: 0 12px; border-radius: 999px; background: #f4212e; color: #fff; font: inherit; font-size: 12px; font-weight: 700; opacity: 1; }
         .otd-grok-panel .otd-grok-item-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .otd-grok-panel .otd-grok-item-time { flex: none; color: var(--g-dim); font-size: 12px; }
         .otd-grok-panel .otd-grok-list-note { padding: 14px 10px; color: var(--g-dim); font-size: 13px; text-align: center; }

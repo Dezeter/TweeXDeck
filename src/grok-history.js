@@ -77,18 +77,19 @@
             throw failure(0, "no connection");
         }
     }
-    async function rest(path, { body, signal } = {}) {
+    async function rest(path, { body, signal, method = body ? "POST" : "GET" } = {}) {
         for(let again = false; ; again = true) {
             const { token } = await account();
             const res = await fetch(`https://grok.com${path}`, {
-                method: body ? "POST" : "GET", credentials: "omit", signal, body: body && JSON.stringify(body),
+                method, credentials: "omit", signal, body: body && JSON.stringify(body),
                 headers: { authorization: `Bearer ${token}`, "x-xai-token-auth": "x-user", "x-xai-request-id": uuid(), ...(body && { "content-type": "application/json" }) },
             });
             let data = null;
             try {
                 data = await res.json();
             } catch(e) {}
-            if(res.ok && data) return data;
+            // a deletion has nothing to say
+            if(res.ok && (data || method === "DELETE")) return data;
             // a key ended early: a new one, once
             if(!again && (res.status === 401 || res.status === 403)) {
                 kept = null;
@@ -185,6 +186,12 @@
         }
     }
 
+    // gone from what's kept here, and no longer the one pinned
+    function drop(id) {
+        localStorage[storageKey()] = JSON.stringify(saved().filter(chat => chat.id !== id));
+        if(pinned()?.id === id) pin(null);
+    }
+
     // the chat G sends tweets to, when one is pinned for it: this account's, {id, title}
     const pinKey = () => storageKey().replace("OTDgrokChats", "OTDgrokPin");
     function pinned() {
@@ -224,6 +231,16 @@
         }
         report("grok-history", `${chats.size} chats from grok.com`);
         return [...chats.values()];
+    }
+
+    // deleted as grok.com's own page deletes a chat (its soft delete: restorable there for a while)
+    async function trash(id) {
+        try {
+            await rest(`/rest/app-chat/conversations/soft/${encodeURIComponent(id)}`, { method: "DELETE" });
+        } catch(e) {
+            if(!e.status && !e.reported) report("grok-history", `couldn't delete a chat: ${String(e?.message || e).slice(0, 120)}`);
+            throw e;
+        }
     }
 
     // what was said before, sent along with a question to a chat grok.com hasn't: how it began (that's where a
@@ -309,5 +326,5 @@
         return [...entries.values()].sort((a, b) => b.at - a.at);
     }
 
-    OTD.grokHistory = { saved, save, remote, load, merge, continued, pinned, pin, scan, visible, answered, picture };
+    OTD.grokHistory = { saved, save, drop, trash, remote, load, merge, continued, pinned, pin, scan, visible, answered, picture };
 })();
