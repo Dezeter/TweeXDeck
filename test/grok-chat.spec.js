@@ -275,6 +275,63 @@ test("with the panel open a tweet goes into the box, to ask about in one's own w
     await expect(sent.locator(".otd-grok-question")).toHaveCount(0);
 });
 
+test("the chat the tweet in the box goes to is chosen; pinned, it gets every tweet from then on", async ({ page }) => {
+    const { asked, sockets } = await open(page, {
+        replies: [[word("Раз.")], [word("Черновик.")], [word("Ещё черновик.")], [word("Объяснение.")]],
+        list: [200, { conversations: [{ conversationId: CHAT(900), title: "Готовит ответы", modifyTime: new Date(Date.now() - 864e5).toISOString() }] }],
+        messages: { [CHAT(900)]: [
+            { responseId: "r1", sender: "human", message: "Готовь ответы на посты", parentResponseId: "", createTime: "2026-12-30T10:00:00Z" },
+            { responseId: "r2", sender: "assistant", message: "Хорошо.", parentResponseId: "r1", createTime: "2026-12-30T10:00:05Z" },
+        ] },
+    });
+    await page.click(".otd-grok-nav");
+    await panel(page).locator("textarea").fill("раз");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-answer")).toHaveText("Раз.");
+    // no tweet in the box, nothing to choose
+    await expect(panel(page).locator(".otd-grok-target")).toBeHidden();
+
+    await ask(page, "100");
+    const to = panel(page).locator(".otd-grok-to");
+    await expect(to.locator("option")).toHaveText(["Новый чат", "раз", "Готовит ответы"]);
+    await expect(to).toHaveValue(CHAT(1));
+    await to.selectOption(CHAT(900));
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Хорошо."]);
+    await expect(panel(page).locator(".otd-grok-attached .otd-grok-card-handle")).toHaveText("@alice");
+    const pin = panel(page).locator(".otd-grok-pin");
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
+    await pin.click();
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-words").nth(1)).toHaveText("Черновик.");
+    expect(sockets[1].session.x_grok.conversation_id).toBe(CHAT(900));
+    expect(sockets[1].question).toMatch(/^A post on X by @alice/);
+
+    // from another chat, the panel closed: the pinned one with the tweet in its box, nothing sent till Enter
+    await panel(page).locator(".otd-grok-new").click();
+    await panel(page).locator(".otd-grok-close").click();
+    await ask(page, "700");
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Хорошо.", "Черновик."]);
+    await expect(panel(page).locator(".otd-grok-attached .otd-grok-card-handle")).toHaveText("@bob");
+    expect(sockets).toHaveLength(2);
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-words").nth(2)).toHaveText("Ещё черновик.");
+    expect(sockets[2].session.x_grok.conversation_id).toBe(CHAT(900));
+    // the list was asked for once
+    expect(asked.filter(a => new URL(a.url).pathname === "/rest/app-chat/conversations")).toHaveLength(1);
+
+    // unpinned: as before, a new chat explains it at once
+    await ask(page, "100");
+    await pin.click();
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
+    await panel(page).locator(".otd-grok-drop").click();
+    await panel(page).locator(".otd-grok-new").click();
+    await panel(page).locator(".otd-grok-close").click();
+    await ask(page, "100");
+    await expect(panel(page).locator(".otd-grok-question")).toHaveText("Объясни этот пост");
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Объяснение."]);
+});
+
 test("G asks about the tweet under the pointer or the selected one, not while typing", async ({ page }) => {
     await open(page, { replies: [[word("Про котов.")]] });
     await page.mouse.move(1000, 700);

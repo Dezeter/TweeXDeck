@@ -1,6 +1,7 @@
 // Grok in TweeXDeck: a panel on the right with a chat, as x.com's own Grok, its past chats and the tweets asked
 // about. "Ask Grok" under a tweet, or G with the pointer over it (or on the selected one): with the panel closed, a new
-// chat that explains it at once; with it open, the tweet goes into the box, to ask about in one's own words. The tweet
+// chat that explains it at once; with it open, the tweet goes into the box, to ask about in one's own words, in this
+// chat, another or a new one; with a chat pinned for it, every tweet goes into that one's box. The tweet
 // goes with the question (text, author, date, link, pictures' descriptions, the tweet it quotes). It's X's Grok with
 // the user's X session, so it's limited as Grok on x.com is, and it's asked the way x.com's app asks it: over a
 // connection to grok.com, in the mode picked in the panel. The key for it and the past chats are grok-history.js's.
@@ -22,6 +23,7 @@
             refused: status => `X не пускает к Grok (HTTP ${status})`, failed: status => `Grok не ответил (HTTP ${status})`,
             said: words => `Grok не ответил: ${words}`, offline: "Нет связи с Grok", empty: "Grok ничего не ответил",
             notLinked: "Grok для этого аккаунта ещё не подключён: откройте его один раз на x.com",
+            into: "В чат", to: "Чат, куда отправить пост", pin: "Всегда отправлять посты в этот чат", unpin: "Открепить этот чат",
             mode: "Режим Grok", auto: "Авто", autoHint: "Grok сам решает, сколько думать", fast: "Быстрый", fastHint: "Быстрые ответы", expert: "Эксперт", expertHint: "Думает дольше",
             resize: "Ширина панели: тяните край, двойной клик вернёт прежнюю", picture: "Grok сделал картинку, она в этом чате на x.com",
         },
@@ -38,6 +40,7 @@
             refused: status => `X doesn't let you to Grok (HTTP ${status})`, failed: status => `Grok didn't answer (HTTP ${status})`,
             said: words => `Grok didn't answer: ${words}`, offline: "Couldn't reach Grok", empty: "Grok answered nothing",
             notLinked: "Grok isn't set up for this account yet: open it once on x.com",
+            into: "To", to: "Chat the post goes to", pin: "Always send posts to this chat", unpin: "Unpin this chat",
             mode: "Grok mode", auto: "Auto", autoHint: "Grok decides how long to think", fast: "Fast", fastHint: "Quick answers", expert: "Expert", expertHint: "Thinks longer",
             resize: "Panel width: drag the edge, double-click for the usual one", picture: "Grok made a picture, it's in this chat on x.com",
         },
@@ -56,6 +59,7 @@
         stop: svg('<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/>'),
         copy: line("M9 9h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM5 15H4.8a.8.8 0 0 1-.8-.8V5a1 1 0 0 1 1-1h9.2c.4 0 .8.4.8.8V5"),
         retry: line("M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4h-4"),
+        pin: line("M9 4h6l-1 6 3 3.5H7l3-3.5zM12 13.5V20"),
     };
     const SITE = "https://x.com/i/grok";
 
@@ -378,11 +382,12 @@
         ui.foot = el("div", "", "otd-grok-foot");
         ui.chips = el("div", "", "otd-grok-chips");
         ui.form = el("form", "", "otd-grok-form");
+        ui.target = el("div", "", "otd-grok-target");
         ui.attached = el("div", "", "otd-grok-attached");
         const row = el("div", "", "otd-grok-compose");
         ui.input = el("textarea", "", "otd-grok-input");
         ui.input.rows = 1;
-        ui.mode = el("select", "", "otd-grok-mode");
+        ui.mode = el("select", "", "otd-grok-select otd-grok-mode");
         ui.mode.title = LABEL.mode;
         ui.mode.setAttribute("aria-label", LABEL.mode);
         for(const [id, name, hint] of MODES) {
@@ -398,7 +403,7 @@
         ui.send = el("button", "", "otd-grok-send");
         ui.send.type = "submit";
         row.append(ui.input, ui.mode, ui.send);
-        ui.form.append(ui.attached, row);
+        ui.form.append(ui.target, ui.attached, row);
         ui.foot.append(ui.chips, ui.form);
         panel.append(OTD.panelEdge(panel, { name: "grok", storage: "OTDgrokWidth", title: LABEL.resize }), head, ui.messages, ui.history, ui.foot);
         document.body.append(panel);
@@ -630,7 +635,57 @@
             });
             ui.attached.append(postCard(attached.card), drop);
         }
+        paintTarget();
         paintBox();
+    }
+
+    // grok.com's chats to choose from, asked for at most once a minute
+    let theirs = [], theirsAt = 0;
+    async function askTheirs() {
+        if(Date.now() - theirsAt < 60000) return;
+        theirsAt = Date.now();
+        try {
+            theirs = await OTD.grokHistory.remote();
+        } catch(e) {
+            return;
+        }
+        // not under a list that's open
+        if(document.activeElement !== ui.target.querySelector("select")) paintTarget();
+    }
+    // Where the tweet in the box goes: this chat, another or a new one. Pinned, a chat gets every tweet from then on
+    function paintTarget() {
+        const store = OTD.grokHistory;
+        ui.target.textContent = "";
+        ui.target.hidden = !attached || !store;
+        if(ui.target.hidden) return;
+        const chats = store.merge(store.saved(), theirs).slice(0, 20);
+        const pin = store.pinned();
+        for(const other of [pin, chat.id && { id: chat.id, title: store.merge([chat], [])[0].title }]) {
+            if(other && !chats.some(c => c.id === other.id)) chats.unshift(other);
+        }
+        const select = el("select", "", "otd-grok-select otd-grok-to");
+        select.title = LABEL.to;
+        select.setAttribute("aria-label", LABEL.to);
+        select.add(new Option(LABEL.fresh, ""));
+        for(const other of chats) select.add(new Option(other.title || LABEL.untitled, other.id));
+        select.value = chat.id;
+        select.addEventListener("change", () => {
+            const other = chats.find(c => c.id === select.value);
+            other ? openEntry(other) : openChat(newChat());
+            ui.input.focus({ preventScroll: true });
+        });
+        const here = !!chat.id && pin?.id === chat.id;
+        const keep = iconButton("otd-grok-btn otd-grok-pin", ICONS.pin, here ? LABEL.unpin : LABEL.pin);
+        keep.setAttribute("aria-pressed", String(here));
+        // a chat not begun has nothing to pin
+        keep.disabled = !chat.id;
+        keep.addEventListener("click", () => {
+            store.pin(here ? null : { id: chat.id, title: chats.find(c => c.id === chat.id).title });
+            paintTarget();
+            ui.input.focus({ preventScroll: true });
+        });
+        ui.target.append(el("span", LABEL.into), select, keep);
+        askTheirs();
     }
 
     const toBottom = () => ui.messages.scrollTop = ui.messages.scrollHeight;
@@ -758,7 +813,9 @@
         drawList();
         ui.search.focus({ preventScroll: true });
         try {
-            listed = store.merge(store.saved(), await store.remote());
+            theirs = await store.remote();
+            theirsAt = Date.now();
+            listed = store.merge(store.saved(), theirs);
             listState = "";
         } catch(e) {
             listState = "failed";
@@ -783,9 +840,18 @@
     }
 
     // "Ask Grok" under a tweet, and G: with the panel closed, a chat about it that explains it at once, as x.com's
-    // button does; with it open, the tweet goes into the box
+    // button does; with it open, the tweet goes into the box. With a chat pinned, into that chat's box either way
     function askAbout(post) {
         const attachment = attachmentOf(post);
+        const pin = OTD.grokHistory?.pinned();
+        if(pin) {
+            show();
+            attached = attachment;
+            if(chat.id !== pin.id) openEntry({ ...pin, chat: OTD.grokHistory.saved().find(c => c.id === pin.id) });
+            else showChat();
+            ui.input.focus({ preventScroll: true });
+            return;
+        }
         if(panel && !panel.hidden) {
             attached = attachment;
             if(view !== "chat") showChat();
@@ -956,9 +1022,14 @@
         :root .otd-grok-panel .otd-grok-drop:hover { background: var(--g-softer); color: var(--g-text); }
         .otd-grok-panel .otd-grok-compose { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px; }
         .otd-grok-panel .otd-grok-form .otd-grok-input { flex: 1; box-sizing: border-box; height: 32px; min-height: 32px; max-height: 160px; margin: 0; padding: 5px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; line-height: 22px; outline: none; resize: none; }
-        .otd-grok-panel .otd-grok-mode { flex: none; width: auto; height: 32px; margin: 0; padding: 0 18px 0 6px; border: 0; border-radius: 8px; appearance: none; background: transparent url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="#8899a6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg>')}") right 4px center no-repeat; box-shadow: none; color: var(--g-dim); font: inherit; font-size: 13px; line-height: 32px; cursor: pointer; }
-        .otd-grok-panel .otd-grok-mode:hover, .otd-grok-panel .otd-grok-mode:focus-visible { color: var(--g-text); }
-        .otd-grok-panel .otd-grok-mode option { background: var(--g-bg); color: var(--g-text); }
+        .otd-grok-panel .otd-grok-target { display: flex; align-items: center; gap: 4px; padding: 6px 8px 0 14px; color: var(--g-dim); font-size: 13px; }
+        .otd-grok-panel .otd-grok-target .otd-grok-to { flex: 1; min-width: 0; height: 28px; line-height: 28px; color: var(--g-text); text-overflow: ellipsis; }
+        :root .otd-grok-panel .otd-grok-target .otd-grok-pin { flex: none; width: 28px; height: 28px; padding: 6px; }
+        :root .otd-grok-panel .otd-grok-pin:disabled { opacity: .4; cursor: default; }
+        :root .otd-grok-panel .otd-grok-pin[aria-pressed=true] { color: var(--g-accent); }
+        .otd-grok-panel .otd-grok-select { flex: none; width: auto; height: 32px; margin: 0; padding: 0 18px 0 6px; border: 0; border-radius: 8px; appearance: none; background: transparent url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="#8899a6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg>')}") right 4px center no-repeat; box-shadow: none; color: var(--g-dim); font: inherit; font-size: 13px; line-height: 32px; cursor: pointer; }
+        .otd-grok-panel .otd-grok-select:hover, .otd-grok-panel .otd-grok-select:focus-visible { color: var(--g-text); }
+        .otd-grok-panel .otd-grok-select option { background: var(--g-bg); color: var(--g-text); }
         :root .otd-grok-panel .otd-grok-send { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 7px; box-sizing: border-box; border: 0; border-radius: 50%; background: var(--g-fill); box-shadow: none; color: #fff; cursor: pointer; }
         :root .otd-grok-panel .otd-grok-send:not(:disabled):hover { filter: brightness(1.1); }
         :root .otd-grok-panel .otd-grok-send:disabled { background: var(--g-softer); color: var(--g-dim); cursor: default; }
