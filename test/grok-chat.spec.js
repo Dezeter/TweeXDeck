@@ -20,8 +20,8 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR
 
 // `replies`: what each question gets in turn: the chunks' texts, or { say, hold, drop, error, status, details }, or
 // { refuse } for a connection turned away; `keys`: grokAccountJwtQuery's answers, the last one going on; `list`:
-// grok.com's list of chats; `messages`: a chat's messages by its number
-async function open(page, { storage, replies = [], keys = [account()], list = [200, { conversations: [] }], messages = {} } = {}) {
+// grok.com's list of chats; `messages`: a chat's messages by its number; `deletions`: the statuses of its deletions
+async function open(page, { storage, replies = [], keys = [account()], list = [200, { conversations: [] }], messages = {}, deletions = [] } = {}) {
     const asked = [], sockets = [];
     let chatsMade = 0;
     await page.routeWebSocket(/^wss:\/\/grok\.com\/ws\//, ws => {
@@ -59,16 +59,19 @@ async function open(page, { storage, replies = [], keys = [account()], list = [2
         const headers = {
             "access-control-allow-origin": "http://otd.test",
             "access-control-allow-credentials": "true",
-            "access-control-allow-methods": "GET, POST",
+            "access-control-allow-methods": "GET, POST, DELETE",
             "access-control-allow-headers": request.headers()["access-control-request-headers"] || "",
         };
         if(request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
         const url = new URL(request.url());
-        asked.push({ url: request.url(), headers: request.headers(), body: JSON.parse(request.postData() || "null") });
+        asked.push({ url: request.url(), method: request.method(), headers: request.headers(), body: JSON.parse(request.postData() || "null") });
         if(url.hostname === "assets.grok.com") return route.fulfill({ status: 200, headers, contentType: "image/png", body: PNG });
         const json = ([status, body]) => route.fulfill({ status, headers, contentType: "application/json", body: JSON.stringify(body) });
         if(url.pathname.endsWith("/grokAccountJwtQuery")) return json(keys.length > 1 ? keys.shift() : keys[0]);
         if(url.pathname === "/rest/app-chat/conversations") return json(list);
+        if(request.method() === "DELETE" && url.pathname.startsWith("/rest/app-chat/conversations/soft/")) {
+            return route.fulfill({ status: deletions.shift() || 200, headers, body: "" });
+        }
         const [, id, what] = url.pathname.match(/^\/rest\/app-chat\/conversations\/([^/]+)\/(response-node|load-responses)$/) || [];
         if(!messages[id]) return json([500, { message: "no such chat" }]);
         return json(what === "response-node" ? [200, { responseNodes: messages[id].map(({ responseId, sender, parentResponseId }) => ({ responseId, sender, parentResponseId })), inflightResponses: [] }]
@@ -397,6 +400,39 @@ test("the chat the tweet in the box goes to is chosen; pinned, it gets every twe
     await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Объяснение."]);
 });
 
+test("a pinned chat grok.com hasn't: the pin moves to the chat it goes on in, and the next tweet goes there too", async ({ page }) => {
+    // a chat of the Grok before 5.39.0, kept in the browser only
+    const before = "1876543210987654321", rules = `Ты - редактор. ${"Правило. ".repeat(300)}Конец правил.`;
+    const { sockets } = await open(page, {
+        storage: {
+            OTDgrokChats: JSON.stringify([{ id: before, at: Date.now() - 1000, turns: [{ question: "Ты - редактор", message: rules, post: null, answer: "Хорошо.", pictures: [] }] }]),
+            OTDgrokPin: JSON.stringify({ id: before, title: "Ты - редактор" }),
+        },
+        replies: [{ error: { message: "boom" } }, [word("Раз.")], [word("Два.")]],
+    });
+    const kept = () => page.evaluate(() => [JSON.parse(localStorage.OTDgrokPin).id, JSON.parse(localStorage.OTDgrokChats).map(c => c.id)]);
+    await ask(page, "100");
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Хорошо."]);
+    await panel(page).locator("textarea").press("Enter");
+    // nothing came of it: the chat and the pin are as they were, what was said goes along again
+    await expect(panel(page).locator(".otd-grok-error")).toBeVisible();
+    expect(await kept()).toEqual([before, [before]]);
+    await panel(page).locator(".otd-grok-retry").click();
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Хорошо.", "Раз."]);
+    // how it began goes whole
+    expect(sockets[1].question).toContain(`Earlier in this chat:\nMe: ${rules}\nGrok: Хорошо.\n\nNow: `);
+    expect(await kept()).toEqual([CHAT(2), [CHAT(2)]]);
+
+    await panel(page).locator(".otd-grok-close").click();
+    await ask(page, "700");
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Хорошо.", "Раз."]);
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-words").nth(2)).toHaveText("Два.");
+    expect(sockets[2].session.x_grok.conversation_id).toBe(CHAT(2));
+    expect(sockets[2].question).toMatch(/^A post on X by @bob/);
+    expect(await reported(page)).toContain("a chat grok.com hasn't went on in a new one there");
+});
+
 test("G asks about the tweet under the pointer or the selected one, not while typing", async ({ page }) => {
     await open(page, { replies: [[word("Про котов.")]] });
     await page.mouse.move(1000, 700);
@@ -493,6 +529,106 @@ test("the history: chats started here and grok.com's, searched, opened and gone 
     await again.click(".otd-grok-nav");
     await panel(again).locator(".otd-grok-past").click();
     await expect(panel(again).locator(".otd-grok-item-title")).toHaveText([/^Объясни|^@chef/, /^@alice: Cats & dogs/]);
+});
+
+const deletions = asked => asked.filter(a => a.method === "DELETE").map(a => new URL(a.url).pathname);
+const titles = page => panel(page).locator(".otd-grok-item-title");
+const trashOf = (page, title) => panel(page).locator(".otd-grok-row", { hasText: title }).locator(".otd-grok-delete");
+const turnsOf = question => [{ question, message: question, post: null, answer: "Ответ.", pictures: [] }];
+
+test("a chat is deleted from the history after a second click, on grok.com too", async ({ page }) => {
+    const at = Date.now() - 1000;
+    const { asked } = await open(page, {
+        storage: {
+            OTDgrokChats: JSON.stringify([{ id: CHAT(901), at, turns: turnsOf("Про котов") }, { id: "555", at: at - 1000, turns: turnsOf("Старый чат") }]),
+            OTDgrokPin: JSON.stringify({ id: CHAT(901), title: "Про котов" }),
+        },
+        list: [200, { conversations: [{ conversationId: CHAT(900), title: "Рецепт борща", modifyTime: "2026-01-02T00:00:00Z" },
+            { conversationId: CHAT(901), title: "Про котов", modifyTime: "2026-01-03T00:00:00Z" }] }],
+    });
+    await page.click(".otd-grok-nav");
+    await panel(page).locator(".otd-grok-past").click();
+    await expect(titles(page)).toHaveText(["Про котов", "Старый чат", "Рецепт борща"]);
+
+    // asks first; let go when the pointer leaves, and a double click isn't a yes
+    const soup = trashOf(page, "Рецепт борща");
+    await soup.click();
+    await expect(soup).toHaveText("Удалить?");
+    await panel(page).locator(".otd-grok-search").hover();
+    await expect(soup).toHaveText("");
+    await soup.dblclick();
+    await expect(soup).toHaveText("Удалить?");
+    expect(deletions(asked)).toEqual([]);
+
+    await soup.click();
+    await expect(titles(page)).toHaveText(["Про котов", "Старый чат"]);
+    await expect(panel(page).locator(".otd-grok-day")).toHaveText(["Сегодня"]);
+    expect(deletions(asked)).toEqual([`/rest/app-chat/conversations/soft/${CHAT(900)}`]);
+    expect(asked.find(a => a.method === "DELETE").headers).toMatchObject({ authorization: `Bearer ${KEY}`, "x-xai-token-auth": "x-user" });
+
+    // the pinned one is let go of with it
+    const cats = trashOf(page, "Про котов");
+    await cats.click();
+    await cats.click();
+    await expect(titles(page)).toHaveText(["Старый чат"]);
+    expect(await page.evaluate(() => localStorage.OTDgrokPin)).toBeUndefined();
+
+    // one grok.com hasn't is only kept here: nothing is asked of it
+    const old = trashOf(page, "Старый чат");
+    await old.click();
+    await old.click();
+    await expect(titles(page)).toHaveCount(0);
+    await expect(panel(page).locator(".otd-grok-list-note")).toHaveText("Здесь появятся ваши чаты с Grok");
+    expect(deletions(asked)).toHaveLength(2);
+    expect(await page.evaluate(() => localStorage.OTDgrokChats)).toBe("[]");
+
+    // opened again, grok.com's old list doesn't bring them back
+    await panel(page).locator(".otd-grok-past").click();
+    await panel(page).locator(".otd-grok-past").click();
+    await expect(panel(page).locator(".otd-grok-list-note")).toHaveText("Здесь появятся ваши чаты с Grok");
+    await expect(titles(page)).toHaveCount(0);
+});
+
+test("a chat grok.com doesn't delete stays, with a note and a line in the report; one already gone there goes", async ({ page }) => {
+    const at = Date.now() - 1000;
+    await open(page, {
+        storage: { OTDgrokChats: JSON.stringify([{ id: CHAT(901), at, turns: turnsOf("Про котов") }, { id: CHAT(902), at: at - 1000, turns: turnsOf("Уже удалён") }]) },
+        list: [200, { conversations: [{ conversationId: CHAT(901), title: "Про котов", modifyTime: "2026-01-03T00:00:00Z" }] }],
+        deletions: [404, 404],
+    });
+    await page.click(".otd-grok-nav");
+    await panel(page).locator(".otd-grok-past").click();
+    await expect(titles(page)).toHaveText(["Про котов", "Уже удалён"]);
+    // listed, yet not found: not taken for deleted
+    await trashOf(page, "Про котов").click();
+    await trashOf(page, "Про котов").click();
+    await expect(panel(page).locator(".otd-grok-list-note")).toHaveText("Не получилось удалить чат");
+    await expect(titles(page)).toHaveText(["Про котов", "Уже удалён"]);
+    expect(await reported(page, "grok-history")).toContain("HTTP 404 from /rest/app-chat/conversations/soft/{id}");
+    // not listed and not found
+    await trashOf(page, "Уже удалён").click();
+    await trashOf(page, "Уже удалён").click();
+    await expect(titles(page)).toHaveText(["Про котов"]);
+    await expect(panel(page).locator(".otd-grok-list-note")).toHaveText("");
+});
+
+test("the chat in the panel deleted while it answers: stopped, and not kept again", async ({ page }) => {
+    const { sockets, asked } = await open(page, { replies: [[word("Раз.")], { say: [word("Начало")], hold: true }] });
+    await ask(page, "100");
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Раз."]);
+    await panel(page).locator("textarea").fill("ещё");
+    await panel(page).locator("textarea").press("Enter");
+    await expect(panel(page).locator(".otd-grok-words")).toHaveText(["Раз.", "Начало"]);
+    await panel(page).locator(".otd-grok-past").click();
+    const only = panel(page).locator(".otd-grok-row .otd-grok-delete");
+    await only.click();
+    await only.click();
+    await expect(titles(page)).toHaveCount(0);
+    await expect.poll(() => sockets[1].cancelled).toBe(true);
+    expect(deletions(asked)).toEqual([`/rest/app-chat/conversations/soft/${CHAT(1)}`]);
+    await panel(page).locator(".otd-grok-past").click();
+    await expect(panel(page).locator(".otd-grok-words")).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.OTDgrokChats)).toBe("[]");
 });
 
 test("a chat from before, which grok.com hasn't, goes on in a new one with what was said", async ({ page }) => {
