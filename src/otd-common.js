@@ -27,6 +27,8 @@
             label: { ru: "Новые иконки: чёткие SVG в стиле x.com вместо шрифта TweetDeck", en: "New icons: sharp SVG in x.com's style instead of TweetDeck's font" } },
         { key: "modernLook", storage: "OTDmodernLook", section: "appearance",
             label: { ru: "Улучшенная читаемость: контрастная светлая тема, крупные кнопки под твитом, видимый фокус клавиатуры, короткое меню «⋯»", en: "Better readability: higher-contrast light theme, larger tweet buttons, visible keyboard focus, a short \"…\" menu" } },
+        { key: "hour24", storage: "OTDhour24", section: "appearance", default: false,
+            label: { ru: "24-часовой формат времени: «14:05» вместо «2:05 PM», в твитах и в выборе времени отложенного поста", en: "24-hour clock: \"14:05\" instead of \"2:05 PM\", on tweets and in the picker of a scheduled post's time" } },
         { key: "grokTranslate", storage: "OTDgrokTranslate", section: "translation",
             label: { ru: "Переводить твиты через Grok", en: "Translate tweets with Grok" } },
         { key: "articlesTranslate", storage: "OTDarticlesTranslate", section: "translation",
@@ -139,6 +141,8 @@
         const value = localStorage[f.storage];
         return value === undefined ? f.default !== false : value !== "0";
     }
+    // for this extension's own Intl formats of a time of day: 0 to 23 with "24-hour clock" on, the language's without
+    const clock = () => isOn("hour24") ? { hourCycle: "h23" } : {};
     // the key is removed when the value is the default
     function setOn(key, on) {
         const f = feature(key);
@@ -463,5 +467,5 @@
         return handle;
     }
 
-    window.OTD = { UI_LANG, UI_LANG_STORAGE, UI_LANGS, BROWSER_LANG, LOCALE, VERSION, BASE_URL, FEATURES, LANG_STORAGE, FONT_STORAGE, FONTS, DENSITY_STORAGE, THEME_SYSTEM_STORAGE, MEDIA_STORAGE, isOn, setOn, setValue, onChange, isLive, htmlClassWhileOn, targetLang, label, cookie, sleep, xHeaders, chirpFor, actionsChirp, openMenuChirp, mediaFiles, notify, attachFiles, addComposerButton, jQuery, addStyle, watch, panelEdge };
+    window.OTD = { UI_LANG, UI_LANG_STORAGE, UI_LANGS, BROWSER_LANG, LOCALE, VERSION, BASE_URL, FEATURES, LANG_STORAGE, FONT_STORAGE, FONTS, DENSITY_STORAGE, THEME_SYSTEM_STORAGE, MEDIA_STORAGE, isOn, setOn, setValue, onChange, isLive, htmlClassWhileOn, clock, targetLang, label, cookie, sleep, xHeaders, chirpFor, actionsChirp, openMenuChirp, mediaFiles, notify, attachFiles, addComposerButton, jQuery, addStyle, watch, panelEdge };
 })();

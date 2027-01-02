@@ -7,8 +7,8 @@
     if(!util?.prettyDate) return;
 
     const locale = OTD.LOCALE;
-    const today = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" });
-    const thisYear = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    const today = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", ...OTD.clock() });
+    const thisYear = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", ...OTD.clock() });
     // short: the time sits next to the author's name
     const earlier = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
 

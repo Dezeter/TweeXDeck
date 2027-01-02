@@ -130,3 +130,57 @@ test("relative times stay TweetDeck's by default", async ({ page }) => {
     expect(result.thisYear).not.toContain("14:05");
     expect(result.refreshed).toBe(result.lastYear);
 });
+
+// TweetDeck's own times and its picker of a scheduled post's time
+const clockTimes = (page, storage) => openPage(page, { storage }).then(async () => {
+    await addTweetDeck(page, { css: true });
+    await addScripts(page, "src/otd-common.js", "src/clock.js", "src/absolute-time.js");
+    await addAccount(page);
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div id="otd-picker" style="width: 300px"></div>'));
+});
+const written = page => page.evaluate(() => {
+    const at = (hours, minutes) => { const d = new Date(); d.setHours(hours, minutes, 0, 0); return d; };
+    const picker = new TD.components.ScheduledDatePicker(window.jQuery?.("#otd-picker") || OTD.jQuery()("#otd-picker"), { startDate: at(14, 5) });
+    window.__picker = picker;
+    return {
+        opened: TD.util.prettyTimeString(at(14, 5)),
+        today: TD.util.prettyTimeOfDayString(at(0, 7)),
+        scheduled: TD.services.ScheduledTweetGroup.prototype.formattedTime.call({ time: at(14, 5) }),
+        own: TD.util.prettyDate(at(0, 7)),
+        hours: document.querySelector("#scheduled-hour").value,
+    };
+});
+
+test.describe("in English", () => {
+    test.use({ locale: "en-US" });
+
+    test("24-hour clock: tweets, scheduled posts and the picker of their time", async ({ page }) => {
+        await clockTimes(page, { OTDhour24: "1", OTDabsoluteTime: "1" });
+        const times = await written(page);
+        expect(times.opened).toMatch(/^14:05 · /);
+        expect(times.today).toBe("00:07");
+        expect(times.scheduled).toMatch(/^14:05 · /);
+        expect(times.own).toBe("00:07");
+        expect(times.hours).toBe("14");
+        await expect(page.locator("#amPm")).toBeHidden();
+        // typed as it's read on the clock
+        const typed = async value => {
+            await page.fill("#scheduled-hour", value);
+            await page.locator("#scheduled-hour").dispatchEvent("change");
+            return page.evaluate(() => [window.__picker.getDate().getHours(), window.__picker.getDate().getMinutes(), document.querySelector("#scheduled-hour").value]);
+        };
+        expect(await typed("21")).toEqual([21, 5, "21"]);
+        expect(await typed("9")).toEqual([9, 5, "9"]);
+        expect(await typed("0")).toEqual([0, 5, "0"]);
+        expect(await typed("26")).toEqual([2, 5, "02"]);
+    });
+
+    test("without it TweetDeck's AM and PM stay", async ({ page }) => {
+        await clockTimes(page, {});
+        const times = await written(page);
+        expect(times.opened).toMatch(/^2:05pm · /i);
+        expect(times.scheduled).toMatch(/^2:05 PM · /);
+        expect(times.hours).toBe("2");
+        await expect(page.locator("#amPm")).toBeVisible();
+    });
+});

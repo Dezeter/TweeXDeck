@@ -35,7 +35,7 @@ test("TweeXDeck's tabs after TweetDeck's own, one for each section, a switch for
     expect(await page.$$eval("#otd-settings .otd-settings-section", groups => groups.filter(g => g.getClientRects().length).map(g => g.dataset.section))).toEqual(["appearance"]);
     expect(await page.$$eval("#otd-settings .otd-settings-section > label", labels => labels.map(l => l.textContent))).toEqual(["Внешний вид", "Перевод", "Колонки", "Твиты", "Медиа", "Написание", "Прочее"]);
     expect(await switches(page)).toEqual([
-        ["lightsOut", false], ["svgIcons", true], ["modernLook", true], ["grokTranslate", true], ["articlesTranslate", true], ["spacesTranslate", true], ["hideHomeReplies", true], ["sideNotifications", true], ["xChat", true], ["groupNotifications", true],
+        ["lightsOut", false], ["svgIcons", true], ["modernLook", true], ["hour24", false], ["grokTranslate", true], ["articlesTranslate", true], ["spacesTranslate", true], ["hideHomeReplies", true], ["sideNotifications", true], ["xChat", true], ["groupNotifications", true],
         ["pauseOnHover", true], ["steadyColumns", true], ["fillGaps", true], ["selfThreads", true], ["threadsOldestFirst", true], ["skeletons", true], ["calmRefresh", true], ["tabTitle", true], ["compactHeaders", true], ["tweetPopup", true], ["collapseLong", true], ["loadAllReplies", true], ["instantReplies", true], ["grokChat", true], ["articles", true], ["smartCashtags", true],
         ["cleanLinks", true], ["absoluteTime", false], ["redraft", true], ["muteFromMenu", true], ["rowMuteBlock", false],
         ["inlineVideo", true], ["downloadMedia", true], ["copyMediaLinks", true], ["modernComposer", true], ["pasteImages", false],
@@ -47,7 +47,7 @@ test("TweeXDeck's tabs after TweetDeck's own, one for each section, a switch for
     // "Appearance" has TweeXDeck's language first, TweetDeck's theme and column width, and density and font, with the
     // switches they go with
     expect(await page.$$eval('#otd-settings .otd-settings-section[data-section="appearance"] > div', rows => rows.map(row => row.dataset.feature || row.className.replace("otd-settings-select ", "")))).toEqual(
-        ["otd-settings-ui-lang", "otd-settings-theme", "lightsOut", "otd-settings-width", "otd-settings-font-size", "otd-settings-density", "otd-settings-font", "svgIcons", "modernLook"]);
+        ["otd-settings-ui-lang", "otd-settings-theme", "lightsOut", "otd-settings-width", "otd-settings-font-size", "otd-settings-density", "otd-settings-font", "svgIcons", "modernLook", "hour24"]);
     expect(await page.textContent("#otd-settings .otd-settings-about")).toBe("TweeXDeck 5.1.0 · Релизы и обновления · Скопировать диагностику");
     expect(await page.getAttribute("#otd-settings .otd-settings-about a", "href")).toBe("https://github.com/Dezeter/TweeXDeck/releases");
     await expect(page.locator("#otd-settings .otd-settings-note")).toBeHidden();

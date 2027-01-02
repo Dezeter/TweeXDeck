@@ -54,6 +54,7 @@ async function main() {
             load("/files/twitter-text.js"),
             // otd-common.js first: the others use window.OTD
             load("/src/otd-common.js"),
+            load("/src/clock.js"),
             load("/src/account-access.js"),
             load("/src/fonts.js"),
             load("/src/modern-look.js"),
