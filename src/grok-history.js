@@ -1,10 +1,105 @@
-// The past chats with Grok, for grok-chat.js: the ones started here, kept in localStorage with the tweets asked about,
-// and x.com's own list (GrokHistory) with their messages (GrokConversationItemsByRestId), as x.com's web app asks them.
-// Switch "grokChat". Loaded by injection.js after otd-common.js.
+// grok.com for grok-chat.js, reached as x.com's app reaches it: with a key for the X account, which X gives by
+// grokAccountJwtQuery. The key opens the chat's connection and goes with what's asked about the past chats; it stays
+// in this file, and neither it nor the account's Grok number is reported. The past chats: the ones started here, kept
+// in localStorage with the tweets asked about, and grok.com's list with their messages. Switch "grokChat". Loaded by
+// injection.js after otd-common.js.
 (() => {
     if(!OTD.isOn("grokChat")) return;
 
-    const report = text => document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "grok-history", text }) }));
+    const report = (kind, text) => document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind, text }) }));
+    // `reported`: the report has it already
+    const failure = (status, message, extra) => Object.assign(new Error(message || `HTTP ${status}`), { status, reported: true, ...extra });
+
+    // --- the key --------------------------------------------------------------
+    // the id x.com's web app had in January 2027
+    const ACCOUNT_QUERY = "DIW0leeI6-dvMzdOMJki4w";
+    const signedIn = () => document.cookie.match(/(?:^|; )twid="?u(?:=|%3D)(\d+)/)?.[1] || "";
+    // when the key says it ends, as a JWT does
+    function ends(token) {
+        try {
+            return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp * 1000 || Infinity;
+        } catch(e) {
+            return Infinity;
+        }
+    }
+    async function askAccount(user) {
+        const path = `/graphql/${ACCOUNT_QUERY}/grokAccountJwtQuery`;
+        let res, data = null;
+        try {
+            res = await fetch(`https://api.${location.hostname}${path}?variables=%7B%7D`, {
+                credentials: "include", headers: await OTD.xHeaders(path, "GET", { "content-type": "application/json" }),
+            });
+        } catch(e) {
+            report("grok", `no key: ${String(e?.message || e).slice(0, 120)}`);
+            throw failure(0, "offline");
+        }
+        try {
+            data = await res.json();
+        } catch(e) {}
+        const got = data?.data?.grok_account_jwt;
+        // an account Grok wasn't opened with yet
+        if(got?.status && got.status !== "OK") {
+            report("grok", `no key: ${String(got.status).slice(0, 40)}`);
+            throw failure(0, "not linked", { notLinked: true });
+        }
+        if(!res.ok || !got?.token) {
+            const said = String(data?.errors?.[0]?.message || "").slice(0, 120);
+            report("grok", `no key: HTTP ${res.status}${said ? `, ${said}` : ""}`);
+            throw failure(res.status, said, { noKey: true });
+        }
+        return { user, token: got.token, uid: String(got.grok_user_id), until: Math.min(Date.now() + 30 * 60 * 1000, ends(got.token) - 60 * 1000) };
+    }
+    // kept for half an hour at most, as x.com keeps it, and asked for once by all who want it
+    let kept = null, asking = null;
+    function account() {
+        const user = signedIn();
+        if(kept?.user === user && Date.now() < kept.until) return Promise.resolve(kept);
+        if(asking?.user !== user) {
+            const mine = asking = { user };
+            mine.answer = askAccount(user).then(got => kept = got).finally(() => {
+                if(asking === mine) asking = null;
+            });
+        }
+        return asking.answer;
+    }
+
+    // --- grok.com -------------------------------------------------------------
+    // a random number for a request or a message, as their own are written
+    const uuid = () => "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+    // the chat's connection, the key being its protocol's name
+    async function socket() {
+        const { token, uid } = await account();
+        try {
+            return new WebSocket(`wss://grok.com/ws/mgw/?uid=${encodeURIComponent(uid)}`, [`xai-x-user.${token}`]);
+        } catch(e) {
+            // the browser's words for it have the protocol, so the key, in them
+            report("grok", "the connection couldn't be opened");
+            throw failure(0, "no connection");
+        }
+    }
+    async function rest(path, { body, signal } = {}) {
+        for(let again = false; ; again = true) {
+            const { token } = await account();
+            const res = await fetch(`https://grok.com${path}`, {
+                method: body ? "POST" : "GET", credentials: "omit", signal, body: body && JSON.stringify(body),
+                headers: { authorization: `Bearer ${token}`, "x-xai-token-auth": "x-user", "x-xai-request-id": uuid(), ...(body && { "content-type": "application/json" }) },
+            });
+            let data = null;
+            try {
+                data = await res.json();
+            } catch(e) {}
+            if(res.ok && data) return data;
+            // a key ended early: a new one, once
+            if(!again && (res.status === 401 || res.status === 403)) {
+                kept = null;
+                continue;
+            }
+            const said = String(data?.message || data?.error?.message || "").slice(0, 120);
+            report("grok-history", `HTTP ${res.status} from ${path.split("?")[0].replace(/[0-9a-f-]{16,}/gi, "{id}")}${said ? `: ${said}` : ""}`);
+            throw failure(res.status, said);
+        }
+    }
+    OTD.grok = { socket, rest, uuid, forget: () => { kept = null; } };
 
     // --- the ones started here ------------------------------------------------
     // a list for each account x.com is logged into, as its chats are that account's
@@ -33,86 +128,71 @@
         }
     }
 
-    // --- x.com's --------------------------------------------------------------
-    // the ids x.com's web app had in December 2026, when its main.js doesn't have them
-    const QUERIES = {
-        GrokHistory: { id: "9Hyh5D4-WXLnExZkONSkZg", features: {} },
-        GrokConversationItemsByRestId: { id: "LXb-pfaedDsQKHE_rCJhcQ", features: Object.fromEntries([
-            "creator_subscriptions_tweet_preview_api_enabled", "communities_web_enable_tweet_community_results_fetch", "c9s_tweet_anatomy_moderator_badge_enabled",
-            "rweb_cashtags_composer_attachment_enabled", "responsive_web_jetfuel_frame", "rweb_sports_post_context_enabled", "x_elections_post_context_enabled",
-            "responsive_web_grok_share_attachment_enabled", "responsive_web_grok_annotations_enabled", "articles_preview_enabled", "responsive_web_edit_tweet_api_enabled",
-            "graphql_is_translatable_rweb_tweet_is_translatable_enabled", "view_counts_everywhere_api_enabled", "longform_notetweets_consumption_enabled",
-            "responsive_web_twitter_article_tweet_consumption_enabled", "content_disclosure_indicator_enabled", "content_disclosure_ai_generated_indicator_enabled",
-            "responsive_web_grok_show_grok_translated_post", "responsive_web_grok_analysis_button_from_backend", "post_ctas_fetch_enabled", "rweb_cashtags_enabled",
-            "freedom_of_speech_not_reach_fetch_enabled", "standardized_nudges_misinfo", "tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled",
-            "longform_notetweets_rich_text_read_enabled", "profile_label_improvements_pcf_label_in_post_enabled", "responsive_web_profile_redirect_enabled",
-            "responsive_web_nested_quote_preview_enabled", "responsive_web_grok_image_annotation_enabled", "responsive_web_grok_imagine_annotation_enabled",
-            "responsive_web_grok_community_note_auto_translation_is_enabled", "responsive_web_graphql_timeline_navigation_enabled",
-        ].map(name => [name, true])) },
+    // --- grok.com's -----------------------------------------------------------
+    const unknown = (what, data) => {
+        report("grok-history", `${what}: the answer's fields: ${Object.keys(data || {}).join(", ") || "none"}`);
+        return new Error("unknown answer");
     };
-    async function get(name, variables, signal) {
-        const query = QUERIES[name];
-        const path = `/i/api/graphql/${query.id}/${name}`;
-        const params = new URLSearchParams({ variables: JSON.stringify(variables) });
-        if(Object.keys(query.features).length) params.set("features", JSON.stringify(query.features));
-        const res = await fetch(`https://${location.hostname}${path}?${params}`, {
-            credentials: "include", signal,
-            headers: await OTD.xHeaders(path, "GET", { "content-type": "application/json" }),
-        });
-        let data = null;
-        try {
-            data = await res.json();
-        } catch(e) {}
-        if(!res.ok || !data?.data) {
-            const said = String(data?.errors?.[0]?.message || "").slice(0, 120);
-            report(`${name}: HTTP ${res.status}${said ? `, ${said}` : ""}`);
-            throw new Error(said || `HTTP ${res.status}`);
+
+    // grok.com's list, up to three pages of it
+    async function remote(signal) {
+        const chats = new Map();
+        let page = "";
+        for(let n = 0; n < 3; n++) {
+            const data = await rest(`/rest/app-chat/conversations?pageSize=60${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`, { signal });
+            const list = data.conversations || (Object.keys(data).length ? null : []);
+            if(!Array.isArray(list)) throw unknown("no list of chats", data);
+            const before = chats.size;
+            for(const item of list) {
+                const id = item?.conversationId;
+                if(id && !item.temporary) chats.set(id, { id, title: String(item.title || ""), at: Date.parse(item.modifyTime || item.createTime) || 0 });
+            }
+            page = data.nextPageToken;
+            if(!page || chats.size === before) break;
         }
-        return data.data;
-    }
-    // the field that should be there, else what's there instead goes to the report
-    function field(data, name, operation) {
-        if(Array.isArray(data?.[name]?.items)) return data[name];
-        report(`${operation}: no ${name}.items, the answer's fields: ${Object.keys(data || {}).join(", ") || "none"}`);
-        throw new Error("unknown answer");
+        report("grok-history", `${chats.size} chats from grok.com`);
+        return [...chats.values()];
     }
 
-    // x.com's list, up to three pages of it
-    async function remote(signal) {
-        const chats = [];
-        let cursor;
-        for(let page = 0; page < 3; page++) {
-            const history = field(await get("GrokHistory", cursor ? { cursor } : {}, signal), "grok_conversation_history", "GrokHistory");
-            for(const item of history.items) {
-                const id = item?.grokConversation?.rest_id;
-                if(id) chats.push({ id: String(id), title: String(item.title || ""), at: Number(item.created_at_ms) || 0 });
-            }
-            cursor = history.cursor;
-            if(!cursor || !history.items.length) break;
-        }
-        report(`${chats.length} chats from x.com`);
-        return chats;
+    // what was said before, sent along with a question to a chat grok.com hasn't: the latest of it
+    function continued(before, message) {
+        const said = before.filter(turn => turn.answer).map(turn => `Me: ${turn.message.slice(0, 1200)}\nGrok: ${turn.answer.slice(0, 1200)}`);
+        while(said.length > 1 && said.join("\n").length > 6000) said.shift();
+        return said.length ? `Earlier in this chat:\n${said.join("\n")}\n\nNow: ${message}` : message;
     }
 
     // what grok-chat.js sent about a tweet, back into the question and the tweet's card
     const POSTED = /^(?:([\s\S]*?)\n\n)?A post on X by @(\w+) \((.*)\)(?:, [\d: -]+ UTC)?: (https?:\/\/\S+)\n"""\n([\s\S]*?)\n?"""/;
-    function asked(message) {
+    function asked(sent) {
+        const message = sent.replace(/^Earlier in this chat:\n[\s\S]*\n\nNow: /, "");
         const [, question = "", screenName, name, url, text] = message.match(POSTED) || [];
         return screenName
             ? { question, message, post: { screenName, name, url, text, avatar: "", image: "" }, answer: "" }
             : { question: message, message, post: null, answer: "" };
     }
 
-    // one chat's turns, the oldest first; X gives its messages the newest first
+    // one chat's turns, the oldest first: of a chat with its questions asked again, the branch of its latest message
     async function load(id, signal) {
-        const items = field(await get("GrokConversationItemsByRestId", { restId: id }, signal), "grok_conversation_items_by_rest_id", "GrokConversationItemsByRestId").items;
+        const at = `/rest/app-chat/conversations/${encodeURIComponent(id)}`;
+        const tree = await rest(`${at}/response-node?includeThreads=true`, { signal });
+        if(!Array.isArray(tree.responseNodes)) throw unknown("no messages of a chat", tree);
+        const ids = tree.responseNodes.map(node => node.responseId).filter(Boolean);
+        if(!ids.length) return [];
+        const data = await rest(`${at}/load-responses`, { body: { responseIds: ids }, signal });
+        if(!data.responses?.length) throw unknown("no messages of a chat", data);
+        const byId = new Map(data.responses.map(response => [response.responseId, response]));
+        let last = data.responses.reduce((a, b) => Date.parse(b.createTime) >= Date.parse(a.createTime) ? b : a);
+        const thread = [];
+        for(; last && !thread.includes(last); last = byId.get(last.parentResponseId)) thread.unshift(last);
         const turns = [];
-        for(const item of [...items].reverse()) {
-            const message = String(item?.message || "");
-            if(item?.sender_type === "User") turns.push(asked(message));
-            else if(item?.sender_type === "Agent" && message) {
-                if(!turns.length || turns.at(-1).answer) turns.push({ question: "", message: "", post: null, answer: "" });
-                turns.at(-1).answer = message;
+        for(const response of thread) {
+            const message = String(response.message || "");
+            if(/^(human|user)$/i.test(response.sender)) turns.push(asked(message));
+            else {
+                const picture = !!response.generatedImageUrls?.length;
+                if(!message && !picture) continue;
+                if(!turns.length || turns.at(-1).answer || turns.at(-1).picture) turns.push({ question: "", message: "", post: null, answer: "" });
+                Object.assign(turns.at(-1), { answer: message, picture });
             }
         }
         return turns;
@@ -138,5 +218,5 @@
         return [...entries.values()].sort((a, b) => b.at - a.at);
     }
 
-    OTD.grokHistory = { saved, save, remote, load, merge };
+    OTD.grokHistory = { saved, save, remote, load, merge, continued };
 })();

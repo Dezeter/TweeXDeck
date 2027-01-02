@@ -2,9 +2,9 @@
 // about. "Ask Grok" under a tweet, or G with the pointer over it (or on the selected one): with the panel closed, a new
 // chat that explains it at once; with it open, the tweet goes into the box, to ask about in one's own words. The tweet
 // goes with the question (text, author, date, link, pictures' descriptions, the tweet it quotes). It's X's Grok with
-// the user's X session, so it's limited as Grok on x.com is. X's web app asks it: a chat made by
-// CreateGrokConversation, its answers from 2/grok/add_response.json, one JSON object after another. The past chats are
-// grok-history.js's. Switch "grokChat". Loaded by injection.js after otd-common.js and grok-history.js.
+// the user's X session, so it's limited as Grok on x.com is, and it's asked the way x.com's app asks it: over a
+// connection to grok.com, in the mode picked in the panel. The key for it and the past chats are grok-history.js's.
+// Switch "grokChat". Loaded by injection.js after otd-common.js and grok-history.js.
 (() => {
     if(!OTD.isOn("grokChat")) return;
 
@@ -17,11 +17,12 @@
             trending: "Что сейчас обсуждают в X?", write: "Помоги написать пост", stopped: "Остановлено", copy: "Копировать", copied: "Скопировано",
             retry: "Повторить", search: "Поиск по чатам", today: "Сегодня", yesterday: "Вчера", earlier: "Раньше", untitled: "Чат без названия",
             noChats: "Здесь появятся ваши чаты с Grok", nothing: "Ничего не нашлось", loading: "Загружаю…",
-            remoteFailed: "Чаты с x.com не загрузились, показаны только начатые в TweeXDeck", loadFailed: "Этот чат не загрузился, откройте его на x.com",
-            limit: "Лимит Grok на этом аккаунте исчерпан, попробуйте позже", until: time => `Лимит Grok на этом аккаунте исчерпан до ${time}`,
+            remoteFailed: "Чаты Grok не загрузились, показаны только начатые в TweeXDeck", loadFailed: "Этот чат не загрузился, откройте его на x.com",
+            limit: "Лимит Grok на этом аккаунте исчерпан, попробуйте позже",
             refused: status => `X не пускает к Grok (HTTP ${status})`, failed: status => `Grok не ответил (HTTP ${status})`,
-            noChat: status => `X не начал чат с Grok (${status ? `HTTP ${status}` : "нет номера чата"})`, offline: "Нет связи с Grok",
-            empty: "Grok ничего не ответил",
+            said: words => `Grok не ответил: ${words}`, offline: "Нет связи с Grok", empty: "Grok ничего не ответил",
+            notLinked: "Grok для этого аккаунта ещё не подключён: откройте его один раз на x.com",
+            mode: "Режим Grok", auto: "Авто", autoHint: "Grok сам решает, сколько думать", fast: "Быстрый", fastHint: "Быстрые ответы", expert: "Эксперт", expertHint: "Думает дольше",
             resize: "Ширина панели: тяните край, двойной клик вернёт прежнюю", picture: "Grok сделал картинку, она в этом чате на x.com",
         },
         en: {
@@ -32,11 +33,12 @@
             trending: "What's being talked about on X?", write: "Help me write a post", stopped: "Stopped", copy: "Copy", copied: "Copied",
             retry: "Try again", search: "Search chats", today: "Today", yesterday: "Yesterday", earlier: "Earlier", untitled: "Untitled chat",
             noChats: "Your chats with Grok will be here", nothing: "Nothing found", loading: "Loading…",
-            remoteFailed: "x.com's chats didn't load, only the ones started in TweeXDeck are shown", loadFailed: "This chat didn't load, open it on x.com",
-            limit: "This account's Grok limit is used up, try again later", until: time => `This account's Grok limit is used up till ${time}`,
+            remoteFailed: "Grok's chats didn't load, only the ones started in TweeXDeck are shown", loadFailed: "This chat didn't load, open it on x.com",
+            limit: "This account's Grok limit is used up, try again later",
             refused: status => `X doesn't let you to Grok (HTTP ${status})`, failed: status => `Grok didn't answer (HTTP ${status})`,
-            noChat: status => `X didn't start a Grok chat (${status ? `HTTP ${status}` : "no chat number"})`, offline: "Couldn't reach Grok",
-            empty: "Grok answered nothing",
+            said: words => `Grok didn't answer: ${words}`, offline: "Couldn't reach Grok", empty: "Grok answered nothing",
+            notLinked: "Grok isn't set up for this account yet: open it once on x.com",
+            mode: "Grok mode", auto: "Auto", autoHint: "Grok decides how long to think", fast: "Fast", fastHint: "Quick answers", expert: "Expert", expertHint: "Thinks longer",
             resize: "Panel width: drag the edge, double-click for the usual one", picture: "Grok made a picture, it's in this chat on x.com",
         },
     });
@@ -58,146 +60,118 @@
     const SITE = "https://x.com/i/grok";
 
     const report = text => document.dispatchEvent(new CustomEvent("otd-diagnostic", { detail: JSON.stringify({ kind: "grok", text }) }));
-    const failure = (status, message, extra) => Object.assign(new Error(message || `HTTP ${status}`), { status, ...extra });
+    const failure = (status, message, extra) => Object.assign(new Error(message), { status, ...extra });
 
-    // --- X --------------------------------------------------------------------
-    // The id of CreateGrokConversation from x.com's main.js (interception.js finds it and keeps it a day), then the one
-    // x.com has; main.js not having it is asked again an hour later
-    const CONVERSATION_ID = "vvC5uy7pWWHXS2aDi1FZeA";
-    let mainFailedAt = -Infinity;
-    async function conversationQuery() {
-        if(typeof graphqlQuery === "function" && Date.now() - mainFailedAt > 60 * 60 * 1000) {
-            try {
-                return { ...(await graphqlQuery("CreateGrokConversation", "mutation", "OTDgrokConversationQuery")), from: "x.com's main.js" };
-            } catch(e) {
-                mainFailedAt = Date.now();
-            }
-        }
-        return { id: CONVERSATION_ID, from: "the id it had" };
-    }
+    // --- grok.com -------------------------------------------------------------
+    // the modes x.com's own menu has
+    const MODES = [["auto", LABEL.auto, LABEL.autoHint], ["fast", LABEL.fast, LABEL.fastHint], ["expert", LABEL.expert, LABEL.expertHint]];
+    const picked = () => MODES.some(([id]) => id === localStorage.OTDgrokMode) ? localStorage.OTDgrokMode : "auto";
+    // a chat of grok.com's has a number like this; the ones from before 5.39.0 have X's old one
+    const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+    // what the session is asked for with, as x.com's app asks it
+    const SESSION = { protocol_capabilities: ["conversation_attached", "custom_methods_v1", "workspace_servers_v1"],
+        use_chunk: true, disable_artifact: true, accept_interleaved_phases: true, disabled_connector_ids: [] };
+    // given up on after this long without a word from grok.com: Expert thinks long
+    const QUIET = 3 * 60 * 1000;
 
-    async function createConversation(signal) {
-        const query = await conversationQuery();
-        const path = `/i/api/graphql/${query.id}/CreateGrokConversation`;
-        const res = await fetch(`https://${location.hostname}${path}`, {
-            method: "POST", credentials: "include", signal,
-            headers: await OTD.xHeaders(path, "POST", { "content-type": "application/json" }),
-            body: JSON.stringify({ variables: {}, queryId: query.id }),
-        });
-        let data = null;
-        try {
-            data = await res.json();
-        } catch(e) {}
-        const id = data?.data?.create_grok_conversation?.conversation_id;
-        if(res.ok && id) return id;
-        // an id X has dropped: asked again next time
-        if(res.status === 400 || res.status === 404) delete localStorage.OTDgrokConversationQuery;
-        report(`no chat by ${query.from}: HTTP ${res.status}${data?.errors?.[0]?.message ? `, ${String(data.errors[0].message).slice(0, 120)}` : ""}`);
-        throw failure(res.ok ? 0 : res.status, "no chat", { noChat: true });
-    }
+    // what grok.com said against the question
+    const refusal = error => {
+        const code = String(error.code || error.type || "");
+        const words = String(error.message || code).slice(0, 300);
+        return failure(0, words, { said: words, code, limit: /rate.?limit|too.?many|quota|usage.?limit|429/i.test(`${code} ${words}`) });
+    };
 
-    // add_response.json at grok.x.com, as x.com's app asked it, then at api.x.com, where the translation is
-    // (grok-translate.js), then on x.com itself: the next one when an address isn't there. Without a model X picks its
-    // own, and one is named only if X says the request is wrong without it. There's no picking a model in the panel:
-    // in January 2027 every name add_response took answered as the same Grok, and x.com's modes (Fast, Expert) weren't
-    // read from any field
-    const ENDPOINTS = [
-        { host: `grok.${location.hostname}`, path: "/2/grok/add_response.json" },
-        { host: `api.${location.hostname}`, path: "/2/grok/add_response.json" },
-        { host: location.hostname, path: "/i/api/2/grok/add_response.json" },
-    ];
-    const MODEL = "grok-3";
-    let endpoint = 0, model = "";
-
-    async function addResponse(conversationId, responses, signal) {
-        let last = failure(0, "no answer");
-        for(let tries = 0; tries < ENDPOINTS.length + 1; tries++) {
-            const at = ENDPOINTS[endpoint];
-            const option = model;
-            const body = {
-                responses, systemPromptName: "", conversationId,
-                ...(option ? { grokModelOptionId: option } : {}),
-                returnSearchResults: true, returnCitations: true,
-                promptMetadata: { promptSource: "NATURAL", action: "INPUT" },
-                imageGenerationCount: 4,
-                requestFeatures: { eagerTweets: true, serverHistory: true },
+    // One question, over a connection of its own: the session in its mode (and of the chat it goes on with), the
+    // question, then the answer in chunks until it's done. `on`: chat(its number), chunk(of the answer), event(its
+    // type)
+    async function session({ mode, conversation, text }, on, signal) {
+        const socket = await OTD.grok.socket();
+        return new Promise((resolve, reject) => {
+            let id = "", opened = false, asked = false, quiet = 0, beat = 0;
+            const write = (event, sessionId) => {
+                if(socket.readyState === 1) socket.send(JSON.stringify(sessionId ? { session_id: sessionId, event } : { event }));
             };
-            let res;
-            try {
-                res = await fetch(`https://${at.host}${at.path}`, {
-                    method: "POST", credentials: "include", signal,
-                    headers: await OTD.xHeaders(at.path, "POST", { "content-type": "text/plain;charset=UTF-8" }),
-                    body: JSON.stringify(body),
-                });
-            } catch(e) {
-                if(signal.aborted) throw e;
-                report(`no answer from ${at.host}: ${String(e?.message || e).slice(0, 120)}`);
-                last = failure(0, String(e?.message || e));
-                endpoint = (endpoint + 1) % ENDPOINTS.length;
-                continue;
-            }
-            if(res.ok) return { res, host: at.host };
-            let said = "";
-            try {
-                said = String((await res.json())?.errors?.[0]?.message || "").slice(0, 120);
-            } catch(e) {}
-            report(`HTTP ${res.status} from ${at.host}${option ? ` with ${option}` : ""}${said ? `: ${said}` : ""}`);
-            last = failure(res.status, said, { reset: Number(res.headers.get("x-rate-limit-reset")) || 0 });
-            // gone, or turned away before X's own code could say why
-            if(res.status === 404 || res.status === 410 || (res.status === 403 && !said)) endpoint = (endpoint + 1) % ENDPOINTS.length;
-            else if(res.status === 400 && !option) model = MODEL;
-            else break;
-        }
-        throw last;
-    }
-
-    // The answer's JSON objects, one after another, as they arrive: split by their braces, not by lines, a chunk may
-    // end anywhere
-    function jsonObjects(found) {
-        let buffer = "", depth = 0, start = -1, string = false, escaped = false, at = 0;
-        return chunk => {
-            buffer += chunk;
-            for(; at < buffer.length; at++) {
-                const c = buffer[at];
-                if(string) {
-                    if(escaped) escaped = false;
-                    else if(c === "\\") escaped = true;
-                    else if(c === '"') string = false;
-                } else if(c === '"' && depth) string = true;
-                else if(c === "{") {
-                    if(depth++ === 0) start = at;
-                } else if(c === "}" && depth > 0 && --depth === 0) {
-                    let object = null;
-                    try {
-                        object = JSON.parse(buffer.slice(start, at + 1));
-                    } catch(e) {}
-                    if(object) found(object);
-                    start = -1;
+            const end = error => {
+                clearTimeout(quiet);
+                clearInterval(beat);
+                signal.removeEventListener("abort", stop);
+                socket.onopen = socket.onmessage = socket.onclose = null;
+                socket.close();
+                error ? reject(error) : resolve();
+            };
+            const stop = () => {
+                if(asked) write({ type: "response.cancel", event_id: OTD.grok.uuid() }, id);
+                end(new DOMException("stopped", "AbortError"));
+            };
+            const wait = () => {
+                clearTimeout(quiet);
+                quiet = setTimeout(() => end(failure(0, "nothing for three minutes")), QUIET);
+            };
+            if(signal.aborted) return stop();
+            signal.addEventListener("abort", stop);
+            wait();
+            socket.onopen = () => {
+                opened = true;
+                write({ type: "session.create", event_id: OTD.grok.uuid(),
+                    session: { model: mode, x_grok: { ...SESSION, ...(conversation && { conversation_id: conversation }) } } });
+                // as x.com's app does, so a long thought isn't taken for a dead connection
+                beat = setInterval(() => write({ type: "ping", event_id: `evt_hb_${Date.now()}` }), 5000);
+            };
+            socket.onclose = e => end(failure(0, `the connection closed (${e.code})`, { unopened: !opened }));
+            socket.onmessage = e => {
+                let data;
+                try {
+                    data = JSON.parse(e.data);
+                } catch(err) {
+                    return;
                 }
-            }
-            // what's been read through goes
-            const keep = depth ? start : buffer.length;
-            buffer = buffer.slice(keep);
-            at -= keep;
-            start -= keep;
-        };
+                const event = data.event || data;
+                if(event.type === "pong" || event.type === "ping") return;
+                wait();
+                on.event(event.type);
+                if(event.type === "session.created" && !asked) {
+                    id = data.session_id;
+                    asked = true;
+                    write({ type: "response.create", event_id: OTD.grok.uuid(), item: { type: "message", role: "user",
+                        content: [{ type: "input_text", text }], x_grok: { client_message_id: OTD.grok.uuid() } } }, id);
+                } else if(event.type === "conversation.attached") {
+                    if(event.conversation?.id) on.chat(event.conversation.id);
+                } else if(event.type === "response.chunk") on.chunk(event.chunk || {});
+                else if(event.type === "error") end(refusal(event.error || event));
+                else if(event.type === "response.done") {
+                    const status = event.response?.status;
+                    end(status && status !== "completed" ? refusal(event.response.status_details?.error || { code: status }) : null);
+                }
+            };
+        });
+    }
+    // turned away before it opened, the key may have ended: once more with a new one
+    async function converse(question, on, signal) {
+        try {
+            return await session(question, on, signal);
+        } catch(e) {
+            if(!e.unopened) throw e;
+            OTD.grok.forget();
+            return session(question, on, signal);
+        }
     }
 
-    // One object of the answer: its words (the "final" ones, or all without a tag), what Grok says it's doing
-    // (thinking, a "header"), a picture it made, the limit, X's error
-    function heard(object, turn, seen) {
-        const error = object.errors?.[0] || object.error;
-        if(error) turn.problem = String(error.message || error).slice(0, 300);
-        const result = object.result;
-        if(!result) return;
-        for(const key of Object.keys(result)) seen.keys.add(key);
-        if(result.imageAttachment) turn.picture = true;
-        if(typeof result.message !== "string") return;
-        if(result.responseType === "limiter") turn.problem = result.message;
-        else if(result.isThinking || result.messageTag === "header") {
-            if(result.messageTag === "header") turn.doing = result.message.trim();
-        } else if(!result.messageTag || result.messageTag === "final") turn.answer += result.message;
-        else seen.tags.add(result.messageTag);
+    // A chunk of the answer: its words, the headers of what Grok does while it thinks, a picture it made
+    function heard(chunk, turn, seen) {
+        for(const part of [chunk.tool_usage_card, chunk.tool_result]) {
+            if(Object.keys(part || {}).some(key => /image_?gen|generate_?image|imagine/i.test(key))) turn.picture = true;
+        }
+        const { channel = "", text } = chunk.text || {};
+        if(typeof text !== "string") return;
+        seen.channels.add(channel);
+        if(/HEADER/.test(channel)) {
+            const step = `${chunk.metadata?.phase_index}/${chunk.metadata?.step_id}`;
+            // a new header, whole as it comes, or the next piece of this one
+            const next = step !== seen.step || (/^\p{Lu}/u.test(text) && text.length > 12);
+            seen.header = next ? text : seen.header + text;
+            seen.step = step;
+            turn.doing = seen.header.trim();
+        } else if(!channel || /RESPONSE|FINAL/.test(channel)) turn.answer += text;
     }
 
     // --- the tweet asked about ------------------------------------------------
@@ -360,10 +334,6 @@
     const ui = {};
     const drawn = new WeakMap(); // turn -> its answer's elements
 
-    // the turns as X takes them (sender 1 the user, 2 Grok): a question without an answer doesn't go on
-    const fromUser = message => ({ message, sender: 1, promptSource: "", fileAttachments: [] });
-    const asX = turns => turns.filter(t => t.answer).flatMap(t => [fromUser(t.message), { message: t.answer, sender: 2, fileAttachments: [] }]);
-
     const iconButton = (className, icon, label) => {
         const button = el("button", "", className);
         button.type = "button";
@@ -412,9 +382,22 @@
         const row = el("div", "", "otd-grok-compose");
         ui.input = el("textarea", "", "otd-grok-input");
         ui.input.rows = 1;
+        ui.mode = el("select", "", "otd-grok-mode");
+        ui.mode.title = LABEL.mode;
+        ui.mode.setAttribute("aria-label", LABEL.mode);
+        for(const [id, name, hint] of MODES) {
+            const option = new Option(name, id);
+            option.title = hint;
+            ui.mode.add(option);
+        }
+        ui.mode.value = picked();
+        ui.mode.addEventListener("change", () => {
+            localStorage.OTDgrokMode = ui.mode.value;
+            ui.input.focus();
+        });
         ui.send = el("button", "", "otd-grok-send");
         ui.send.type = "submit";
-        row.append(ui.input, ui.send);
+        row.append(ui.input, ui.mode, ui.send);
         ui.form.append(ui.attached, row);
         ui.foot.append(ui.chips, ui.form);
         panel.append(OTD.panelEdge(panel, { name: "grok", storage: "OTDgrokWidth", title: LABEL.resize }), head, ui.messages, ui.history, ui.foot);
@@ -587,7 +570,7 @@
             again.append(el("span", LABEL.retry));
             again.addEventListener("click", () => {
                 if(running) return;
-                Object.assign(turn, { error: "", problem: "", stopped: false });
+                Object.assign(turn, { error: "", stopped: false });
                 run(chat, turn);
             });
             actions.append(again);
@@ -675,7 +658,7 @@
 
     async function run(mine, turn) {
         const controller = running = new AbortController();
-        const seen = { keys: new Set(), tags: new Set() };
+        const seen = { channels: new Set(), events: new Set(), step: "", header: "" };
         Object.assign(turn, { live: true, doing: "", picture: false });
         paintTurn(turn);
         paint();
@@ -689,43 +672,39 @@
             if(stick) follow(turn);
         };
         let error = null;
+        const mode = picked();
         try {
-            mine.id ||= await createConversation(controller.signal);
+            const conversation = CHAT_ID.test(mine.id) ? mine.id : "";
             const before = mine.turns.slice(0, mine.turns.indexOf(turn));
-            const { res, host } = await addResponse(mine.id, [...asX(before), fromUser(turn.message)], controller.signal);
-            const split = jsonObjects(object => {
-                heard(object, turn, seen);
-                frame ||= requestAnimationFrame(draw);
-            });
-            const reader = res.body.getReader();
-            const decoder = new TextDecoder();
-            for(;;) {
-                const { done, value } = await reader.read();
-                if(done) break;
-                split(decoder.decode(value, { stream: true }));
-            }
-            split(decoder.decode());
-            report(turn.answer
-                ? `answered by ${host}, ${turn.answer.length} characters`
-                : `no words from ${host}${turn.problem ? `: ${turn.problem.slice(0, 120)}` : `, the answer's fields: ${[...seen.keys].join(", ") || "none"}; tags: ${[...seen.tags].join(", ") || "none"}`}`);
+            // a chat grok.com hasn't goes on in a new one there, with what was said
+            const text = conversation ? turn.message : OTD.grokHistory.continued(before, turn.message);
+            await converse({ mode, conversation, text }, {
+                chat: id => mine.id = id,
+                chunk: chunk => {
+                    heard(chunk, turn, seen);
+                    frame ||= requestAnimationFrame(draw);
+                },
+                event: type => seen.events.add(type),
+            }, controller.signal);
+            report(turn.answer ? `answered in ${mode}, ${turn.answer.length} characters`
+                : `no words in ${mode}, channels: ${[...seen.channels].join(", ") || "none"}; events: ${[...seen.events].join(", ")}`);
         } catch(e) {
             if(controller.signal.aborted) turn.stopped = true;
             else {
                 error = e;
-                // X's refusals have their status and are in the report already, what broke without one isn't
-                if(e?.status === undefined) report(`failed after ${turn.answer.length} characters: ${String(e?.message || e).slice(0, 120)}`);
+                if(!e?.reported) report(`failed in ${mode} after ${turn.answer.length} characters: ${e?.code ? `${e.code}, ` : ""}${String(e?.message || e).slice(0, 160)}`);
             }
         }
         cancelAnimationFrame(frame);
         turn.live = false;
         if(error) {
-            if(error.noChat) turn.error = LABEL.noChat(error.status);
-            else if(error.status === 429) turn.error = error.reset ? LABEL.until(new Date(error.reset * 1000).toLocaleTimeString(OTD.LOCALE, { hour: "2-digit", minute: "2-digit" })) : LABEL.limit;
+            if(error.notLinked) turn.error = LABEL.notLinked;
+            else if(error.limit || error.status === 429) turn.error = LABEL.limit;
             else if(error.status === 401 || error.status === 403) turn.error = LABEL.refused(error.status);
             else if(error.status) turn.error = LABEL.failed(error.status);
+            else if(error.said) turn.error = LABEL.said(error.said);
             else turn.error = LABEL.offline;
-        } else if(turn.problem) turn.error = turn.problem;
-        else if(!turn.answer && !turn.stopped && !turn.picture) turn.error = LABEL.empty;
+        } else if(!turn.answer && !turn.stopped && !turn.picture) turn.error = LABEL.empty;
         if(turn.answer) {
             mine.at = Date.now();
             OTD.grokHistory?.save(mine);
@@ -977,6 +956,9 @@
         :root .otd-grok-panel .otd-grok-drop:hover { background: var(--g-softer); color: var(--g-text); }
         .otd-grok-panel .otd-grok-compose { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px; }
         .otd-grok-panel .otd-grok-form .otd-grok-input { flex: 1; box-sizing: border-box; height: 32px; min-height: 32px; max-height: 160px; margin: 0; padding: 5px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; line-height: 22px; outline: none; resize: none; }
+        .otd-grok-panel .otd-grok-mode { flex: none; width: auto; height: 32px; margin: 0; padding: 0 18px 0 6px; border: 0; border-radius: 8px; appearance: none; background: transparent url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="#8899a6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg>')}") right 4px center no-repeat; box-shadow: none; color: var(--g-dim); font: inherit; font-size: 13px; line-height: 32px; cursor: pointer; }
+        .otd-grok-panel .otd-grok-mode:hover, .otd-grok-panel .otd-grok-mode:focus-visible { color: var(--g-text); }
+        .otd-grok-panel .otd-grok-mode option { background: var(--g-bg); color: var(--g-text); }
         :root .otd-grok-panel .otd-grok-send { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 7px; box-sizing: border-box; border: 0; border-radius: 50%; background: var(--g-fill); box-shadow: none; color: #fff; cursor: pointer; }
         :root .otd-grok-panel .otd-grok-send:not(:disabled):hover { filter: brightness(1.1); }
         :root .otd-grok-panel .otd-grok-send:disabled { background: var(--g-softer); color: var(--g-dim); cursor: default; }
